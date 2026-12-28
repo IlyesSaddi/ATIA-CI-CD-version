@@ -38,7 +38,7 @@
           },
           "configurations": {
             "production": {
-              "baseHref": "/newsite/admin/",
+              "baseHref": "/admin/",
               "optimization": {
                 "scripts": true,
                 "styles": true,
