@@ -1,0 +1,38 @@
+Options -Indexes -MultiViews
+DirectoryIndex index.html
+
+RewriteEngine On
+RewriteBase /atia-staging/
+
+# Protect configuration and sensitive files
+RewriteRule ^(config|logs)(/|$) - [F,L]
+RewriteRule ^\. - [F,L]
+RewriteRule \.(sql|md|sh|env|log)$ - [F,L]
+
+# API routes
+RewriteRule ^api/valider-adherent/?$ api/validation.php [END,QSA]
+
+RewriteRule ^api/partenaires/delete/([0-9]+)/?$ api/partenaires.php?action=delete&id=$1 [END,QSA]
+RewriteRule ^api/notifications/([0-9]+)/lire/?$ api/notifications.php?action=lire&id=$1 [END,QSA]
+
+# Slider API routes
+RewriteRule ^api/slider/?$ api/slider.php?action=list [END,QSA]
+RewriteRule ^api/slider/admin/?$ api/slider.php?action=admin-list [END,QSA]
+RewriteRule ^api/slider/create/?$ api/slider.php?action=create [END,QSA]
+RewriteRule ^api/slider/update/([0-9]+)/?$ api/slider.php?action=update&id=$1 [END,QSA]
+RewriteRule ^api/slider/delete/([0-9]+)/?$ api/slider.php?action=delete&id=$1 [END,QSA]
+
+# Existing API PHP files
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^api/ - [END]
+RewriteRule ^api/ - [R=404,END]
+
+# Admin Angular application
+RewriteRule ^admin/?$ admin/index.html [END]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^admin/ admin/index.html [END]
+
+# Public Angular application
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.html [END]
