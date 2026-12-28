@@ -1,0 +1,163 @@
+<app-menu></app-menu>
+<app-header></app-header>
+
+<main class="main-content">
+  <div class="content">
+    <div class="content-header">
+      <div class="content-title">
+        <h1>Gestion du Slider</h1>
+        <p>Gérez les bannières affichées sur la page d'accueil.</p>
+      </div>
+      <button class="btn-add" type="button" (click)="openAddModal()">
+        <i class="fas fa-plus"></i>
+        Ajouter un slide
+      </button>
+    </div>
+
+    <div *ngIf="error" class="msg err">{{error}}</div>
+    <div *ngIf="success" class="msg ok">{{success}}</div>
+
+    <section class="card">
+      <div *ngIf="isLoading; else slidesContent" class="slider-loader">Chargement des slides...</div>
+      <ng-template #slidesContent>
+      <div class="table-wrap" *ngIf="slides.length; else emptyState">
+        <table class="partner-table slider-table">
+          <colgroup>
+            <col style="width:150px" />
+            <col />
+            <col style="width:100px" />
+            <col style="width:110px" />
+            <col style="width:120px" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th>APERÇU</th>
+              <th>TITRE</th>
+              <th>POSITION</th>
+              <th>STATUT</th>
+              <th>ACTIONS</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let s of slides">
+              <td>
+                <div class="partner-cell">
+                  <img [src]="s.imageUrl || s.image_url || s.imagePath" class="slider-thumb" alt="" (error)="s.imageUrl = ''" />
+                </div>
+              </td>
+              <td><span class="partner-name">{{s.title?.trim() ? s.title : 'Bannière image sans titre'}}</span></td>
+              <td class="center">{{s.position}}</td>
+              <td class="center">
+                <button type="button" class="status-switch" [class.active]="s.isActive" (click)="toggleActive(s)" [attr.aria-label]="s.isActive ? 'Désactiver ce slide' : 'Activer ce slide'">
+                  <span class="switch-track"><span class="switch-thumb"></span></span>
+                  <span class="status-label">{{s.isActive ? 'Actif' : 'Inactif'}}</span>
+                </button>
+              </td>
+              <td class="actions">
+                <button class="action-btn btn-edit" type="button" title="Modifier" (click)="openEditModal(s)">
+                  <i class="fas fa-edit"></i>
+                </button>
+                <button class="action-btn btn-delete" type="button" title="Supprimer" (click)="remove(s.id)">
+                  <i class="fas fa-trash"></i>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <ng-template #emptyState>
+        <div class="empty-state">
+          <i class="fas fa-images"></i>
+          <h3>Aucun slide</h3>
+          <p>Ajoutez votre premier slide pour démarrer le carrousel du site public.</p>
+          <button class="btn-add" type="button" (click)="openAddModal()">
+            <i class="fas fa-plus"></i> Ajouter un slide
+          </button>
+        </div>
+      </ng-template>
+      </ng-template>
+    </section>
+  </div>
+
+  <div class="partner-modal-overlay" *ngIf="isAddModalOpen" (click)="closeModal()">
+    <div class="partner-modal-card" (click)="$event.stopPropagation()">
+      <div class="partner-modal-inner">
+        <div class="form-container">
+          <div class="form-header">
+            <h1>{{isEditMode ? 'Modifier le slide' : 'Nouveau slide'}}</h1>
+            <p>{{isEditMode
+              ? 'Modifiez les informations du slide.'
+              : 'Ajoutez un slide au carrousel du site public.'}}</p>
+          </div>
+
+          <form class="event-form" (ngSubmit)="save()">
+            <div class="form-group">
+              <label for="title">Titre</label>
+              <input type="text" id="title" [(ngModel)]="newSlide.title" name="title" placeholder="Titre du slide (optionnel)" />
+            </div>
+            <div class="form-group">
+              <label for="subtitle">Sous-titre</label>
+              <input type="text" id="subtitle" [(ngModel)]="newSlide.subtitle" name="subtitle" placeholder="Sous-titre du slide" />
+            </div>
+            <div class="form-group">
+              <label for="buttonMode">Mode d'affichage des boutons</label>
+              <select id="buttonMode" name="buttonMode" [(ngModel)]="newSlide.buttonMode">
+                <option value="NONE">Aucun bouton</option>
+                <option value="SINGLE">Bouton unique</option>
+                <option value="DUAL">Double bouton institutionnel ATIA</option>
+              </select>
+            </div>
+            <ng-container *ngIf="newSlide.buttonMode === 'SINGLE'">
+              <div class="form-group">
+                <label for="buttonText">Texte du bouton</label>
+                <input type="text" id="buttonText" [(ngModel)]="newSlide.buttonText" name="buttonText" placeholder="Texte du bouton" />
+              </div>
+              <div class="form-group">
+                <label for="buttonLink">URL de destination</label>
+                <input type="url" id="buttonLink" [(ngModel)]="newSlide.buttonLink" name="buttonLink" placeholder="/evenements ou https://..." />
+              </div>
+            </ng-container>
+            <ng-container *ngIf="newSlide.buttonMode === 'DUAL'">
+              <div class="form-group">
+                <label for="button1Link">URL bouton 1 — Rejoindre l'ATIA →</label>
+                <input type="url" id="button1Link" [(ngModel)]="newSlide.button1Link" name="button1Link" placeholder="/adhesion ou https://..." />
+              </div>
+              <div class="form-group">
+                <label for="button2Link">URL bouton 2 — En savoir plus</label>
+                <input type="url" id="button2Link" [(ngModel)]="newSlide.button2Link" name="button2Link" placeholder="/a-propos ou https://..." />
+              </div>
+            </ng-container>
+            <p class="form-hint" *ngIf="newSlide.buttonMode === 'NONE'">Aucun bouton ne sera affiché sur cette diapositive.</p>
+            <div class="form-group">
+              <label for="position">Position</label>
+              <input type="number" id="position" [(ngModel)]="newSlide.position" name="position" />
+            </div>
+            <div class="form-group">
+              <label><input type="checkbox" [(ngModel)]="newSlide.isActive" name="isActive" /> Actif</label>
+            </div>
+            <div class="form-group">
+              <label>Image</label>
+              <div class="image-upload">
+                <input type="file" accept="image/*" (change)="onFile($event)" />
+                <div class="upload-placeholder" *ngIf="!previewUrl">
+                  <i class="fas fa-image" style="font-size:2rem"></i>
+                  <p>Choisir une image</p>
+                  <span>JPEG, PNG, GIF ou WebP (max 5 Mo)</span>
+                </div>
+                <div class="upload-preview" *ngIf="previewUrl">
+                  <img [src]="previewUrl" alt="aperçu" />
+                  <span class="preview-name">{{fileName}}</span>
+                </div>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="button" class="btn-cancel" (click)="closeModal()">Annuler</button>
+              <button type="submit" class="btn-submit">{{isEditMode ? 'Mettre à jour' : 'Ajouter le slide'}}</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>

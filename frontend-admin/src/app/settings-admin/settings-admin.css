@@ -1,0 +1,165 @@
+.settings-page { display: flex; flex-direction: column; gap: 18px; }
+.settings-page h1 { margin: 0; font-size: 24px; color: #0f172a; }
+.settings-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 22px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.settings-card h2 { margin: 0 0 14px; font-size: 16px; color: #0f172a; }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; color: #334155; font-size: 14px; }
+.setting-row:last-child { border-bottom: none; }
+.settings-actions { display: flex; justify-content: flex-end; }
+@media (max-width: 768px) { .settings-page h1 { font-size: 20px; } }
+
+/* Settings page refinement */
+.settings-page { display: flex; flex-direction: column; gap: 18px; }
+.settings-header { max-width: 820px; width: 100%; }
+.settings-header h1 { margin: 0 0 6px; font-size: 26px; color: #0f172a; font-family: 'Inter', 'Segoe UI', Roboto, sans-serif; }
+.settings-header p { margin: 0; color: #475569; font-size: 14px; line-height: 1.6; font-family: 'Inter', 'Segoe UI', Roboto, sans-serif; }
+
+.settings-container {
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.settings-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.settings-card h2 {
+  margin: 0 0 18px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+  font-family: 'Inter', 'Segoe UI', Roboto, sans-serif;
+}
+
+.setting-row {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  gap: 16px !important;
+  padding: 14px 0 !important;
+  border-bottom: 1px solid #f1f5f9;
+  color: #475569 !important;
+  font-size: 14px !important;
+}
+.setting-row:last-child { border-bottom: none; }
+.setting-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.setting-text strong { color: #0f172a; font-size: 14px; }
+.setting-text small { color: #64748b; font-size: 12px; line-height: 1.5; }
+
+.setting-toggle {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  position: relative;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.2s ease;
+  margin: 0;
+}
+.setting-toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.2s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+.setting-toggle:checked { background: #0f294a; }
+.setting-toggle:checked::after { transform: translateX(20px); }
+
+.settings-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.settings-save {
+  background: #0f294a;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 24px;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+  font-family: 'Inter', 'Segoe UI', Roboto, sans-serif;
+}
+.settings-save:hover { background: #0b1f38; }
+
+.save-message {
+  margin: 0;
+  color: #15803d;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+@media (max-width: 768px) {
+  .settings-page h1 { font-size: 20px; }
+  .settings-container,
+  .settings-actions { width: 100%; max-width: 100%; }
+  .settings-card { padding: 18px; }
+  .settings-save { width: 100%; }
+}
+
+/* Align Settings content with the Dashboard sidebar offset */
+.main-content {
+  margin-left: 260px;
+  width: calc(100% - 260px);
+  max-width: calc(100% - 260px);
+  padding: 24px 32px;
+  box-sizing: border-box;
+  min-height: 100vh;
+  background: #f0f4f9;
+}
+
+.content {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.settings-header,
+.settings-container {
+  width: 100%;
+  max-width: 820px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+@media (max-width: 768px) {
+  .main-content {
+    margin-left: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 80px 14px 24px 14px !important;
+    box-sizing: border-box !important;
+  }
+  .settings-header,
+  .settings-container {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+}

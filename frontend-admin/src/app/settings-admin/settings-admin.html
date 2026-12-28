@@ -1,0 +1,56 @@
+<app-menu></app-menu>
+<app-header></app-header>
+
+<main class="main-content">
+  <div class="content">
+    <div class="settings-page">
+      <div class="settings-header">
+        <h1>Paramètres de la plateforme</h1>
+        <p>Gérez les préférences générales, les notifications et la sécurité du portail ATIA.</p>
+      </div>
+
+      <div class="settings-container">
+        <section class="settings-card">
+          <h2>Notifications</h2>
+          <label class="setting-row">
+            <span class="setting-text">
+              <strong>Notifications du portail</strong>
+              <small>Recevez les alertes et mises à jour importantes.</small>
+            </span>
+            <input type="checkbox" class="setting-toggle" [(ngModel)]="settings.notifications" />
+          </label>
+          <label class="setting-row">
+            <span class="setting-text">
+              <strong>Alertes de sécurité</strong>
+              <small>Soyez prévenu en cas d'activité suspecte.</small>
+            </span>
+            <input type="checkbox" class="setting-toggle" [(ngModel)]="settings.security" />
+          </label>
+        </section>
+
+        <section class="settings-card">
+          <h2>Affichage</h2>
+          <label class="setting-row">
+            <span class="setting-text">
+              <strong>Rythme des animations</strong>
+              <small>Personnalisez les transitions du portail.</small>
+            </span>
+            <input type="checkbox" class="setting-toggle" [(ngModel)]="settings.animations" />
+          </label>
+          <label class="setting-row">
+            <span class="setting-text">
+              <strong>Mode compact</strong>
+              <small>Réduisez l'espacement des tableaux et cartes.</small>
+            </span>
+            <input type="checkbox" class="setting-toggle" [(ngModel)]="settings.compact" />
+          </label>
+        </section>
+
+        <div class="settings-actions">
+          <button type="button" class="settings-save" (click)="saveSettings()">Enregistrer</button>
+          <p class="save-message" *ngIf="savedMessage">{{ savedMessage }}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>

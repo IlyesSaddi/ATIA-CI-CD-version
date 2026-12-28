@@ -1,0 +1,143 @@
+
+Options -Indexes -MultiViews
+DirectoryIndex disabled
+
+RewriteEngine On
+RewriteBase /newsite/
+
+# ---------- AUTHORIZATION HEADER ----------
+SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# ---------- SECURITY ----------
+RewriteRule ^(config|logs|frontend-public|frontend-admin)(/|$) - [F,L]
+RewriteRule ^(router\.php|start\.sh)$ - [F,L]
+RewriteRule \.(sql|md|sh|env|log)$ - [F,L]
+
+# ---------- AUTH ----------
+RewriteRule ^api/admin/login/?$ api/auth.php?action=login-admin [END,QSA]
+RewriteRule ^api/membres/login/?$ api/auth.php?action=login-membre [END,QSA]
+
+# ---------- VALIDATION / CHATBOT ----------
+RewriteRule ^api/valider-adherent/?$ api/validation.php [END,QSA]
+RewriteRule ^api/chatbot/chat/?$ api/chatbot.php [END,QSA]
+
+# ---------- IMAGES ----------
+RewriteRule ^api/images/upload/?$ api/image.php?action=upload [END,QSA]
+RewriteRule ^api/images/details/([0-9]+)/?$ api/image.php?action=details&id=$1 [END,QSA]
+
+RewriteCond %{REQUEST_METHOD} ^DELETE$
+RewriteRule ^api/images/([0-9]+)/?$ api/image.php?action=delete&id=$1 [END,QSA]
+
+RewriteRule ^api/images/([0-9]+)/?$ api/image.php?action=get&id=$1 [END,QSA]
+
+# ---------- MEMBRES ----------
+RewriteRule ^api/membres/all/?$ api/membres.php?action=all [END,QSA]
+RewriteRule ^api/membres/actifs/?$ api/membres.php?action=actifs [END,QSA]
+RewriteRule ^api/membres/expires/?$ api/membres.php?action=expires [END,QSA]
+RewriteRule ^api/membres/en-attente/?$ api/membres.php?action=en-attente [END,QSA]
+RewriteRule ^api/membres/ajouter/?$ api/membres.php?action=ajouter [END,QSA]
+RewriteRule ^api/membres/definir-mot-de-passe/?$ api/membres.php?action=definir-mot-de-passe [END,QSA]
+RewriteRule ^api/membres/mot-de-passe-oublie/?$ api/membres.php?action=mot-de-passe-oublie [END,QSA]
+RewriteRule ^api/membres/activer/([0-9]+)/?$ api/membres.php?action=activer&id=$1 [END,QSA]
+RewriteRule ^api/membres/expirer/([0-9]+)/?$ api/membres.php?action=expirer&id=$1 [END,QSA]
+RewriteRule ^api/membres/delete/([0-9]+)/?$ api/membres.php?action=delete&id=$1 [END,QSA]
+RewriteRule ^api/membres/delete/?$ api/membres.php?action=delete [END,QSA]
+RewriteRule ^api/membres/generer/([0-9]+)/?$ api/membres.php?action=generer&id=$1 [END,QSA]
+RewriteRule ^api/membres/update-contact/([0-9]+)/?$ api/membres.php?action=update-contact&id=$1 [END,QSA]
+RewriteRule ^api/membres/([0-9]+)/password/?$ api/membres.php?action=change-password&id=$1 [END,QSA]
+RewriteRule ^api/membres/([0-9]+)/centres-interet/?$ api/membres.php?action=manage-centre&id=$1 [END,QSA]
+RewriteRule ^api/membres/([0-9]+)/?$ api/membres.php?action=get&id=$1 [END,QSA]
+
+# ---------- EVENEMENTS ----------
+RewriteRule ^api/evenements/all/?$ api/evenements.php?action=all [END,QSA]
+RewriteRule ^api/evenements/ajouter/?$ api/evenements.php?action=ajouter [END,QSA]
+RewriteRule ^api/evenements/update/?$ api/evenements.php?action=update [END,QSA]
+RewriteRule ^api/evenements/delete/([0-9]+)/?$ api/evenements.php?action=delete&id=$1 [END,QSA]
+RewriteRule ^api/evenements/delete/?$ api/evenements.php?action=delete [END,QSA]
+RewriteRule ^api/evenements/([0-9]+)/?$ api/evenements.php?action=get&id=$1 [END,QSA]
+
+# ---------- AVIS ----------
+RewriteRule ^api/avis/all/?$ api/avis.php?action=all [END,QSA]
+RewriteRule ^api/avis/top/?$ api/avis.php?action=top [END,QSA]
+RewriteRule ^api/avis/membre/([0-9]+)/?$ api/avis.php?action=by-membre&membreId=$1 [END,QSA]
+RewriteRule ^api/avis/evenement/([0-9]+)/?$ api/avis.php?action=by-evenement&evenementId=$1 [END,QSA]
+
+RewriteCond %{REQUEST_METHOD} ^POST$
+RewriteRule ^api/avis/?$ api/avis.php?action=ajouter [END,QSA]
+
+RewriteCond %{REQUEST_METHOD} ^PUT$
+RewriteRule ^api/avis/([0-9]+)/?$ api/avis.php?action=modifier&id=$1 [END,QSA]
+
+RewriteCond %{REQUEST_METHOD} ^DELETE$
+RewriteRule ^api/avis/([0-9]+)/?$ api/avis.php?action=supprimer&id=$1 [END,QSA]
+
+# ---------- PARTENAIRES ----------
+RewriteRule ^api/partenaires/all/?$ api/partenaires.php?action=all [END,QSA]
+RewriteRule ^api/partenaires/ajouter/?$ api/partenaires.php?action=ajouter [END,QSA]
+RewriteRule ^api/partenaires/update/?$ api/partenaires.php?action=update [END,QSA]
+RewriteRule ^api/partenaires/search/nom/(.+)$ api/partenaires.php?action=search-nom&nom=$1 [END,QSA,B]
+RewriteRule ^api/partenaires/search/type/(.+)$ api/partenaires.php?action=search-type&type=$1 [END,QSA,B]
+RewriteRule ^api/partenaires/delete/([0-9]+)/?$ api/partenaires.php?action=delete&id=$1 [END,QSA]
+RewriteRule ^api/partenaires/delete/?$ api/partenaires.php?action=delete [END,QSA]
+RewriteRule ^api/partenaires/([0-9]+)/?$ api/partenaires.php?action=get&id=$1 [END,QSA]
+
+# ---------- ADMINISTRATIF ----------
+RewriteRule ^api/administratif/all/?$ api/administratif.php?action=all [END,QSA]
+RewriteRule ^api/administratif/ajouter/?$ api/administratif.php?action=ajouter [END,QSA]
+RewriteRule ^api/administratif/update/?$ api/administratif.php?action=update [END,QSA]
+RewriteRule ^api/administratif/delete/([0-9]+)/?$ api/administratif.php?action=delete&id=$1 [END,QSA]
+RewriteRule ^api/administratif/delete/?$ api/administratif.php?action=delete [END,QSA]
+RewriteRule ^api/administratif/([0-9]+)/?$ api/administratif.php?action=get&id=$1 [END,QSA]
+
+# ---------- NOTIFICATIONS ----------
+RewriteRule ^api/notifications/admin/([0-9]+)/?$ api/notifications.php?action=admin&adminId=$1 [END,QSA]
+RewriteRule ^api/notifications/membre/([0-9]+)/?$ api/notifications.php?action=membre&membreId=$1 [END,QSA]
+RewriteRule ^api/notifications/subscribe/([0-9]+)/?$ api/notifications.php?action=membre&membreId=$1 [END,QSA]
+RewriteRule ^api/notifications/([0-9]+)/lire/?$ api/notifications.php?action=lire&id=$1 [END,QSA]
+
+# ---------- STATS ----------
+RewriteRule ^api/stats/dashboard/?$ api/stats.php?action=dashboard [END,QSA]
+RewriteRule ^api/stats/membres/evolution/?$ api/stats.php?action=evolution [END,QSA]
+RewriteRule ^api/stats/membres/distribution/?$ api/stats.php?action=distribution [END,QSA]
+
+# ---------- RECOMMANDATIONS ----------
+RewriteRule ^api/recommandations/sauvegardees/([0-9]+)/?$ api/recommandation.php?action=sauvegardees&membreId=$1 [END,QSA]
+RewriteRule ^api/recommandations/([0-9]+)/?$ api/recommandation.php?action=get&membreId=$1 [END,QSA]
+
+# ---------- API: EXISTING PHP FILES ----------
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^api/ - [END]
+
+RewriteRule ^api/ - [R=404,END]
+
+
+
+# ---------- ADMIN SPA ----------
+RewriteRule ^admin/?$ admin/index.html [END]
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^admin/ admin/index.html [END]
+
+# ---------- EXISTING PUBLIC FILES ----------
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^ - [END]
+
+# ---------- MISSING STATIC FILES ----------
+RewriteRule \.(js|mjs|css|map|png|jpe?g|gif|svg|ico|webp|pdf|woff2?|ttf)$ - [R=404,END]
+
+# ---------- PUBLIC ANGULAR SPA ----------
+RewriteRule ^ index.html [END]
+
+# ---------- HEADERS ----------
+<IfModule mod_headers.c>
+    <FilesMatch "\-[A-Z0-9]{8}\.(js|css)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+
+    <FilesMatch "index\.html$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+
+    Header always set X-Content-Type-Options "nosniff"
+</IfModule>
