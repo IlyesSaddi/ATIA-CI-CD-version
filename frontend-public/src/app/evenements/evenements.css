@@ -1,0 +1,238 @@
+
+.dashboard-layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.dashboard-layout__main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  margin-left: 260px;
+  transition: margin-left 0.3s ease;
+  min-height: 100vh;
+}
+
+.dashboard-layout__content {
+  flex: 1;
+  background-color: #f8fafc;
+  box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+  .dashboard-layout__main { margin-left: 0; }
+}
+
+/* ── Page ── */
+.ev-page {
+  padding: 2rem 2rem 3rem;
+}
+
+/* ── Tabs ── */
+.ev-tabs {
+  display: inline-flex;
+  background: #f1f3f6;
+  border-radius: 50px;
+  padding: 5px;
+  gap: 4px;
+  margin-bottom: 2rem;
+}
+
+.ev-tab {
+  padding: 0.55rem 1.4rem;
+  border: none;
+  background: transparent;
+  border-radius: 50px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #6b7280;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  white-space: nowrap;
+}
+
+.ev-tab--active {
+  background: #ffffff;
+  color: #0f2d5f;
+  font-weight: 600;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12);
+}
+
+/* ── Grid ── */
+.ev-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+}
+
+/* ── Card ── */
+.ev-card {
+  background: #ffffff;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 2px 12px rgba(15, 45, 95, 0.08);
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.ev-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 28px rgba(15, 45, 95, 0.14);
+}
+
+.ev-card__title a {
+  color: inherit;
+  text-decoration: none;
+}
+.ev-card__title a:hover {
+  color: #d97706;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ev-card__img-wrap {
+  position: relative;
+  height: 210px;
+  overflow: hidden;
+}
+
+.ev-card__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s ease;
+}
+
+.ev-card:hover .ev-card__img {
+  transform: scale(1.04);
+}
+
+.ev-card__badge {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  padding: 0.3rem 0.75rem;
+  border-radius: 50px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+  text-transform: uppercase;
+}
+
+.ev-card__body {
+  padding: 1.2rem 1.25rem 1.4rem;
+}
+
+.ev-card__title {
+  margin: 0 0 0.85rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0f2d5f;
+  line-height: 1.35;
+}
+
+.ev-card__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.45rem;
+  font-size: 0.875rem;
+  color: #6b7280;
+}
+
+.ev-card__meta svg {
+  flex-shrink: 0;
+  color: #9ca3af;
+}
+
+/* ── Rating / actions ── */
+.ev-card__rating {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0.9rem 0 1rem;
+  padding: 0.65rem 0.8rem;
+  background: #f8fafc;
+  border: 1px solid #e9edf2;
+  border-radius: 10px;
+}
+.ev-card__stars {
+  display: inline-flex;
+  gap: 2px;
+}
+.ev-star {
+  font-size: 1rem;
+  line-height: 1;
+  color: #d1d5db;
+}
+.ev-star--on {
+  color: #f59e0b;
+}
+.ev-card__score {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #0f2d5f;
+}
+.ev-card__count {
+  font-size: 0.8rem;
+  color: #6b7280;
+}
+.ev-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.ev-card__action {
+  flex: 1 1 auto;
+  padding: 0.6rem 0.9rem;
+  border-radius: 9px;
+  border: 1.5px solid #dbe2ea;
+  background: #ffffff;
+  color: #0f2d5f;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.ev-card__action:hover {
+  background: #f1f5f9;
+  border-color: #9ca3af;
+}
+.ev-card__action--primary {
+  background: #0f2d5f;
+  border-color: #0f2d5f;
+  color: #ffffff;
+}
+.ev-card__action--primary:hover {
+  background: #16396b;
+  border-color: #16396b;
+}
+
+/* ── Responsive ── */
+@media (max-width: 1024px) {
+  .ev-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .ev-page {
+    padding: 1.25rem 1rem 2rem;
+  }
+
+  .ev-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ev-card__actions {
+    flex-direction: column;
+  }
+  .ev-card__action {
+    width: 100%;
+  }
+}
