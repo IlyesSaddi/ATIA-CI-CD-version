@@ -11,17 +11,21 @@ $id     = isset($_GET['id'])     ? (int)$_GET['id']         : 0;
 $db     = getDB();
 $method = $_SERVER['REQUEST_METHOD'];
 
-function throttleAnonymousUpload(int $max = 12, int $window = 3600): void {
-    $file = sys_get_temp_dir() . '/atia_up_' . md5($_SERVER['REMOTE_ADDR'] ?? 'x');
+function throttleAnonymousUpload(int $max = 30, int $window = 3600): void {
+    $file = sys_get_temp_dir() . '/atia_up_v2_' . md5($_SERVER['REMOTE_ADDR'] ?? 'x');
     $now  = time();
     $hits = array();
     if (is_file($file)) {
-        foreach (file($file, FILE_IGNORE_NEW_LINES) as $t) {
-            if ((int)$t > $now - $window) $hits[] = (int)$t;
+        foreach (file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $t) {
+            $ts = (int)$t;
+            if ($ts > $now - $window) $hits[] = $ts;
         }
     }
     if (count($hits) >= $max) {
-        jsonResponse(array('error' => 'Trop de televersements, reessayez plus tard.'), 429);
+        $oldest = min($hits);
+        $retry  = max(1, $window - ($now - $oldest));
+        header('Retry-After: ' . $retry);
+        jsonResponse(array('error' => 'Trop de téléversements pour cette adresse IP. Réessayez dans ' . $retry . ' seconde(s).'), 429);
     }
     $hits[] = $now;
     @file_put_contents($file, implode("\n", $hits), LOCK_EX);
