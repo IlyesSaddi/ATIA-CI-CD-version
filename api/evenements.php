@@ -13,7 +13,7 @@ $method = $_SERVER['REQUEST_METHOD'];
 
 function hydrateImageEvenement($evt) {
     if ($evt && !empty($evt['image_id'])) {
-        $evt['imageStr'] = rtrim(APP_PUBLIC_URL, '/') . '/api/images/' . (int)$evt['image_id'];
+        $evt['imageStr'] = rtrim(APP_PUBLIC_URL, '/') . '/api/image.php?action=get&id=' . (int)$evt['image_id'];
     }
     return $evt;
 }
