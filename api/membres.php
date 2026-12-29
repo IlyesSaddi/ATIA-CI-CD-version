@@ -90,12 +90,11 @@ function hydrateImageMembre($db, $imageId) {
 }
 
 function getMembreComplet($db, $id) {
-    $stmt = $db->prepare('SELECT id, nom, prenom, email, telephone, date_naissance, statut, cin_numero, consentement, statut_membre, reference_membre, date_adhesion, date_submission, cin_image_id, justificatif_image_id, recu_paiement_image_id FROM membre WHERE id = ?');
+    $stmt = $db->prepare('SELECT id, nom, prenom, email, telephone, date_naissance, statut, consentement, statut_membre, reference_membre, date_adhesion, date_submission, justificatif_image_id, recu_paiement_image_id FROM membre WHERE id = ?');
     $stmt->execute(array($id));
     $m = $stmt->fetch();
     $stmt = null;
     if (!$m) return null;
-    $m['cinImageStr']             = hydrateImageMembre($db, $m['cin_image_id'] ?? null);
     $m['justificatifImageStr']    = hydrateImageMembre($db, $m['justificatif_image_id'] ?? null);
     $m['recuPaiementImageStr']    = hydrateImageMembre($db, $m['recu_paiement_image_id'] ?? null);
     $stmt2 = $db->prepare('SELECT centre_interet FROM membre_centres_interet WHERE membre_id = ?');
@@ -129,11 +128,10 @@ function genererReference($nom, $prenom) {
     return 'ATIA-' . $initials . '-' . rand(1000, 9999);
 }
 
-function verrouillerInscription(PDO $db, string $email, string $telephone, string $cinNumero): void {
+function verrouillerInscription(PDO $db, string $email, string $telephone): void {
     $identifiants = array();
     if ($email !== '') $identifiants[] = 'email:' . strtolower($email);
     if ($telephone !== '') $identifiants[] = 'telephone:' . $telephone;
-    if ($cinNumero !== '') $identifiants[] = 'cin:' . $cinNumero;
     sort($identifiants, SORT_STRING);
 
     $verrous = array();
@@ -175,18 +173,13 @@ switch ($action) {
         $telephone    = trim((string)($body['telephone'] ?? ''));
         $dateNaissance= sanitize($body['dateNaissance'] ?? '');
         $statut       = sanitize($body['statut'] ?? 'ETUDIANT');
-        $cinNumero    = trim((string)($body['cinNumero'] ?? ''));
         $consentement = isset($body['consentement']) ? (int)$body['consentement'] : 0;
         $centres      = isset($body['centresInteret']) && is_array($body['centresInteret']) ? $body['centresInteret'] : array();
-        $cinImageId   = !empty($body['cinImageId']) ? (int)$body['cinImageId'] : null;
         $justifImageId= !empty($body['justificatifImageId']) ? (int)$body['justificatifImageId'] : null;
         $recuImageId  = !empty($body['recuPaiementImageId']) ? (int)$body['recuPaiementImageId'] : null;
 
         if ($nom === '' || $prenom === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             jsonResponse(array('message' => 'Nom, prénom et email valide requis.'), 400);
-        }
-        if ($cinNumero !== '' && !preg_match('/^[0-9]{8}$/', $cinNumero)) {
-            jsonResponse(array('field' => 'cinNumero', 'message' => 'Le numéro CIN doit contenir exactement 8 chiffres.'), 400);
         }
         if (!in_array($statut, array('CHERCHEUR', 'ENSEIGNANT', 'ETUDIANT', 'PROFESSIONNEL'), true)) {
             jsonResponse(array('message' => 'Statut invalide.'), 400);
@@ -198,7 +191,7 @@ switch ($action) {
             }
         }
 
-        verrouillerInscription($db, $email, $telephone, $cinNumero);
+        verrouillerInscription($db, $email, $telephone);
         $db->beginTransaction();
         $conditions = array('email = ?');
         $params = array($email);
@@ -206,11 +199,7 @@ switch ($action) {
             $conditions[] = 'telephone = ?';
             $params[] = $telephone;
         }
-        if ($cinNumero !== '') {
-            $conditions[] = 'cin_numero = ?';
-            $params[] = $cinNumero;
-        }
-        $stmt = $db->prepare('SELECT id, email, telephone, cin_numero FROM membre WHERE ' . implode(' OR ', $conditions) . ' LIMIT 1');
+        $stmt = $db->prepare('SELECT id, email, telephone FROM membre WHERE ' . implode(' OR ', $conditions) . ' LIMIT 1');
         $stmt->execute($params);
         $doublon = $stmt->fetch();
         if ($doublon) {
@@ -218,12 +207,9 @@ switch ($action) {
             if (strcasecmp(trim((string)$doublon['email']), $email) === 0) {
                 $champ = 'email';
                 $message = 'Cette adresse email est déjà associée à une demande ou à une adhésion ATIA.';
-            } elseif ($telephone !== '' && trim((string)$doublon['telephone']) === $telephone) {
+            } else {
                 $champ = 'telephone';
                 $message = 'Ce numéro de téléphone est déjà associé à une demande ou à une adhésion ATIA.';
-            } else {
-                $champ = 'cinNumero';
-                $message = 'Ce numéro CIN est déjà associé à une demande ou à une adhésion ATIA.';
             }
             jsonResponse(array('code' => 'DUPLICATE_MEMBER', 'field' => $champ, 'message' => $message), 409);
         }
@@ -240,7 +226,7 @@ switch ($action) {
         $reference = genererReference($nom, $prenom);
 
         $stmt = $db->prepare("INSERT INTO membre (nom, prenom, email, telephone, date_naissance, statut, cin_numero, consentement, statut_membre, reference_membre, date_submission, date_adhesion, cin_image_id, justificatif_image_id, recu_paiement_image_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), $dateAdhesion, ?, ?, ?)");
-        $stmt->execute(array($nom, $prenom, $email, $telephone, $dateNaissance ?: null, $statut, $cinNumero, $consentement, $statutMembre, $reference, $cinImageId, $justifImageId, $recuImageId));
+        $stmt->execute(array($nom, $prenom, $email, $telephone, $dateNaissance ?: null, $statut, '', $consentement, $statutMembre, $reference, null, $justifImageId, $recuImageId));
         $newId = $db->lastInsertId();
         $stmt = null;
 
@@ -290,7 +276,7 @@ switch ($action) {
         }
 
         if (!$isAdmin) {
-            unset($membreCree['cinImageStr'], $membreCree['justificatifImageStr'], $membreCree['recuPaiementImageStr']);
+            unset($membreCree['justificatifImageStr'], $membreCree['recuPaiementImageStr']);
         }
         jsonResponse($membreCree, 201);
         break;
@@ -298,7 +284,7 @@ switch ($action) {
     // GET ?action=all — Tous les membres
     case 'all':
         requireAuth(['ADMIN', 'ADMINISTRATIF']);
-        $stmt = $db->query('SELECT id, nom, prenom, email, telephone, date_naissance, statut, cin_numero, consentement, statut_membre, reference_membre, date_adhesion, date_submission FROM membre ORDER BY date_submission DESC');
+        $stmt = $db->query('SELECT id, nom, prenom, email, telephone, date_naissance, statut, consentement, statut_membre, reference_membre, date_adhesion, date_submission FROM membre ORDER BY date_submission DESC');
         $membres = $stmt->fetchAll();
         $stmt = null;
         foreach ($membres as &$m) {
@@ -621,7 +607,11 @@ switch ($action) {
         $m = getMembreComplet($db, $id);
         if (!$m) jsonResponse(array('error' => 'Membre introuvable'), 404);
 
-        $imageIds = array_filter(array($m['cin_image_id'] ?? null, $m['justificatif_image_id'] ?? null, $m['recu_paiement_image_id'] ?? null));
+        $stmt = $db->prepare('SELECT cin_image_id FROM membre WHERE id = ?');
+        $stmt->execute(array($id));
+        $cinImageId = $stmt->fetchColumn();
+        $stmt = null;
+        $imageIds = array_filter(array($cinImageId ?: null, $m['justificatif_image_id'] ?? null, $m['recu_paiement_image_id'] ?? null));
         $db->prepare('DELETE FROM membre_centres_interet WHERE membre_id = ?')->execute(array($id));
         $db->prepare('DELETE FROM avis WHERE membre_id = ?')->execute(array($id));
         $db->prepare('DELETE FROM notification WHERE membre_id = ?')->execute(array($id));

@@ -70,7 +70,6 @@
                 'dateAdhesion'    => $membre['date_adhesion'],
                 'dateExpiration'  => $dateExpiration,
                 'centresInteret'  => $centres,
-                'cinNumero'       => $membre['cin_numero'],
                 'dateNaissance'   => $membre['date_naissance'],
                 'exp'             => time() + 86400 * 7
             );
@@ -80,6 +79,7 @@
             // Ne pas retourner password et images
             unset(
                 $membre['password'],
+                $membre['cin_numero'],
                 $membre['cin_image_id'],
                 $membre['justificatif_image_id'],
                 $membre['recu_paiement_image_id']
