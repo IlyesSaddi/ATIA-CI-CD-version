@@ -41,3 +41,6 @@ textarea {
 
 /* angular:styles/global:styles */
 /*# sourceMappingURL=styles.css.map */
+
+/* Remove public membership/account creation form */
+.cta-btn,.hero-slide-actions .btn-primary,.register-line{display:none !important}
