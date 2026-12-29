@@ -31,7 +31,7 @@ SELECT id, nom, prenom, email, telephone, cin_numero, cin_image_id,
 FROM membre
 WHERE telephone = 'LE_NUMERO';
 
--- 5) Contrôle les doublons telephone/email (doit renvoyer 0 ligne si pas de doublon)
+-- 5) Doublons email (doit renvoyer 0 ligne) et telephone (repetitions autorisees)
 SELECT telephone, COUNT(*) AS n
 FROM membre
 GROUP BY telephone

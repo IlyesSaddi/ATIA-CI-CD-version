@@ -524,8 +524,14 @@ switch ($action) {
         $updates = array();
         $params  = array();
         if (isset($body['email'])) {
+            $newEmail = sanitize($body['email']);
+            $stmt = $db->prepare('SELECT id FROM membre WHERE email = ? AND id <> ? LIMIT 1');
+            $stmt->execute(array($newEmail, $id));
+            if ($stmt->fetch()) {
+                jsonResponse(array('code' => 'DUPLICATE_MEMBER', 'field' => 'email', 'message' => 'Cette adresse email est déjà associée à une demande ou à une adhésion ATIA.'), 409);
+            }
             $updates[] = 'email = ?';
-            $params[]  = sanitize($body['email']);
+            $params[]  = $newEmail;
         }
         if (isset($body['telephone'])) {
             $updates[] = 'telephone = ?';
