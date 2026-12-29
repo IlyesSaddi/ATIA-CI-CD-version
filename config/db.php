@@ -254,21 +254,41 @@ function verifyToken($token) {
 }
 
 function getAuthorizationToken() {
-    $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? ($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+    $authHeader = '';
+
+    $serverKeys = [
+        'HTTP_AUTHORIZATION',
+        'REDIRECT_HTTP_AUTHORIZATION',
+        'Authorization',
+        'REDIRECT_REDIRECT_HTTP_AUTHORIZATION',
+        'HTTP_AUTHORIZATION_HEADER'
+    ];
+
+    foreach ($serverKeys as $key) {
+        if (!empty($_SERVER[$key]) && is_string($_SERVER[$key])) {
+            $authHeader = $_SERVER[$key];
+            break;
+        }
+    }
+
     if ($authHeader === '' && function_exists('getallheaders')) {
-        foreach (getallheaders() as $k => $v) {
-            if (strcasecmp($k, 'Authorization') === 0) {
-                $authHeader = $v;
-                break;
+        $headers = getallheaders();
+        if (is_array($headers)) {
+            foreach ($headers as $key => $value) {
+                if (strcasecmp($key, 'Authorization') === 0 && is_string($value)) {
+                    $authHeader = $value;
+                    break;
+                }
             }
         }
     }
-    if (is_string($authHeader) && preg_match('/Bearer\s+(.+)/i', $authHeader, $matches) === 1) {
+
+    if (preg_match('/^Bearer\\s+(.+)$/i', trim($authHeader), $matches) === 1) {
         return trim($matches[1]);
     }
+
     return null;
 }
-
 function getTokenFromHeader() {
     return getAuthorizationToken();
 }

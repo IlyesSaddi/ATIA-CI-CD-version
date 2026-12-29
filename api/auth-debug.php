@@ -1,10 +1,12 @@
 <?php
-header('Content-Type: application/json');
+header('Content-Type: application/json; charset=utf-8');
 
 $headers = function_exists('getallheaders') ? getallheaders() : [];
 
 echo json_encode([
-    'server_header_exists' => isset($_SERVER['HTTP_AUTHORIZATION']),
-    'redirect_header_exists' => isset($_SERVER['REDIRECT_HTTP_AUTHORIZATION']),
-    'getallheaders_authorization_exists' => isset($headers['Authorization']) || isset($headers['authorization'])
+    'HTTP_AUTHORIZATION' => isset($_SERVER['HTTP_AUTHORIZATION']),
+    'REDIRECT_HTTP_AUTHORIZATION' => isset($_SERVER['REDIRECT_HTTP_AUTHORIZATION']),
+    'getallheaders_authorization' =>
+        isset($headers['Authorization']) ||
+        isset($headers['authorization'])
 ]);
