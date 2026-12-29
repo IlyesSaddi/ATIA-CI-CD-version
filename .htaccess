@@ -13,6 +13,7 @@ RewriteRule ^\. - [F,L]
 RewriteRule \.(sql|md|sh|env|log)$ - [F,L]
 
 # API routes
+RewriteRule ^api/avis/?$ api/avis.php [END,QSA]
 RewriteRule ^api/valider-adherent/?$ api/validation.php [END,QSA]
 RewriteRule ^api/images/([0-9]+)/?$ api/image.php?action=get&id=$1 [END,QSA]
 RewriteRule ^api/partenaires/delete/([0-9]+)/?$ api/partenaires.php?action=delete&id=$1 [END,QSA]
