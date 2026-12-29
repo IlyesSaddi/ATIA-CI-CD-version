@@ -39,21 +39,7 @@ function getEvenementComplet($db, $id) {
     if (!$evt) return null;
     $evt = hydrateImageEvenement($evt);
     $evt['etat'] = etatEvenement($evt['date'] ?? null);
-    $agg = getAvisAggregats($db, $id);
-    $evt['noteMoyenne'] = $agg['noteMoyenne'];
-    $evt['nombreAvis'] = $agg['nombreAvis'];
     return $evt;
-}
-
-function getAvisAggregats($db, $evenementId) {
-    $stmt = $db->prepare('SELECT COUNT(*) AS nombreAvis, AVG(note) AS noteMoyenne FROM avis_evenements WHERE evenement_id = ?');
-    $stmt->execute(array($evenementId));
-    $r = $stmt->fetch();
-    $stmt = null;
-    return array(
-        'nombreAvis' => (int)($r['nombreAvis'] ?? 0),
-        'noteMoyenne' => ($r && (int)$r['nombreAvis'] > 0) ? round((float)$r['noteMoyenne'], 1) : null,
-    );
 }
 
 switch ($action) {
@@ -107,7 +93,6 @@ switch ($action) {
         $evt = $stmt->fetch();
         $stmt = null;
         $db->prepare('DELETE FROM avis WHERE evenement_id = ?')->execute(array($id));
-        $db->prepare('DELETE FROM avis_evenements WHERE evenement_id = ?')->execute(array($id));
         $db->prepare('DELETE FROM recommandation WHERE evenement_id = ?')->execute(array($id));
         $stmt = $db->prepare('DELETE FROM evenement WHERE id = ?');
         $stmt->execute(array($id));
@@ -125,9 +110,6 @@ switch ($action) {
         $stmt = null;
         foreach ($evts as $k => $evt) {
             $evt['etat'] = etatEvenement($evt['date'] ?? null);
-            $agg = getAvisAggregats($db, $evt['id']);
-            $evt['noteMoyenne'] = $agg['noteMoyenne'];
-            $evt['nombreAvis'] = $agg['nombreAvis'];
             $evts[$k] = hydrateImageEvenement($evt);
         }
         jsonResponse($evts);

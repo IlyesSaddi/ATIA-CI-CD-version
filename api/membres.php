@@ -606,7 +606,6 @@ switch ($action) {
         $imageIds = array_filter(array($cinImageId ?: null, $m['justificatif_image_id'] ?? null, $m['recu_paiement_image_id'] ?? null));
         $db->prepare('DELETE FROM membre_centres_interet WHERE membre_id = ?')->execute(array($id));
         $db->prepare('DELETE FROM avis WHERE membre_id = ?')->execute(array($id));
-        $db->prepare('DELETE FROM avis_evenements WHERE membre_id = ?')->execute(array($id));
         $db->prepare('DELETE FROM notification WHERE membre_id = ?')->execute(array($id));
         $db->prepare('DELETE FROM recommandation WHERE membre_id = ?')->execute(array($id));
         $db->prepare('DELETE FROM membre WHERE id = ?')->execute(array($id));
