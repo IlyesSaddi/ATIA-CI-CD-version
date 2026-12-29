@@ -2,6 +2,9 @@ Options -Indexes -MultiViews
 DirectoryIndex index.html
 
 RewriteEngine On
+
+# Preserve Authorization header for PHP JWT authentication
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 RewriteBase /atia-staging/
 
 # Protect configuration and sensitive files
