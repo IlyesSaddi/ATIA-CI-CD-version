@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Avis des membres — ATIA Admin</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root {
+      --ink: #0f2d5f;
+      --muted: #64748b;
+      --line: #dbe3ee;
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --danger: #b42318;
+      --primary: #1a2e4a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, Segoe UI, Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: #172033;
+    }
+    header.page-header {
+      background: var(--primary);
+      color: #fff;
+      padding: 20px 28px;
+    }
+    header.page-header h1 { margin: 0 0 4px; font-size: 22px; }
+    header.page-header p { margin: 0; color: #c9d5e6; font-size: 14px; }
+    main { max-width: 1180px; margin: 24px auto 60px; padding: 0 20px; }
+    .toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; margin: 0 0 18px; flex-wrap: wrap;
+    }
+    .toolbar .count { color: var(--muted); font-size: 14px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      border: 1px solid var(--line); background: #fff; color: var(--ink);
+      padding: 8px 12px; border-radius: 8px; cursor: pointer;
+      font-size: 14px; text-decoration: none;
+    }
+    .btn:hover { background: #eef2f9; }
+    .btn.danger { color: var(--danger); border-color: #f1c7c3; }
+    .btn.danger:hover { background: #fdf0ef; }
+    .avis-grid { display: grid; gap: 16px; }
+    .avis-card {
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: 12px; padding: 18px 20px;
+      box-shadow: 0 2px 8px rgba(15, 45, 95, .04);
+    }
+    .avis-card__top {
+      display: flex; justify-content: space-between; gap: 16px;
+      align-items: flex-start; flex-wrap: wrap;
+    }
+    .avis-card__member { font-weight: 700; color: var(--ink); }
+    .avis-card__event { color: var(--muted); font-size: 14px; margin-top: 3px; }
+    .avis-card__date { color: var(--muted); font-size: 13px; white-space: nowrap; }
+    .avis-card__content {
+      margin: 14px 0 0; padding: 14px 16px; background: #f8fafc;
+      border: 1px solid #e7ecf4; border-radius: 10px; white-space: pre-wrap;
+      line-height: 1.5;
+    }
+    .avis-card__actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+    .empty, .error {
+      background: #fff; border: 1px dashed var(--line); border-radius: 12px;
+      padding: 34px 24px; text-align: center; color: var(--muted);
+    }
+    .error { border-color: #f1c7c3; color: var(--danger); }
+    .empty strong { display: block; color: var(--ink); margin-bottom: 6px; }
+    .login-link { color: var(--primary); font-weight: 600; }
+    @media (max-width: 600px) {
+      header.page-header { padding: 18px 20px; }
+      main { padding: 0 14px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="page-header">
+    <h1>Avis des membres</h1>
+    <p>Consultation, modification et suppression des avis soumis par les membres.</p>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <span class="count" id="count">Chargement...</span>
+      <div>
+        <a class="btn" href="./">Retour au panneau admin</a>
+      </div>
+    </div>
+
+    <section id="status" class="empty">Chargement des avis...</section>
+    <section id="avisList" class="avis-grid" style="display:none;"></section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // En production, la page est sous /atia-staging/admin/ et l'API sous /atia-staging/api/.
+      // Le chemin relatif fonctionne aussi si l'admin est servi à la racine (/admin/ -> /api/).
+      var API_BASE = '../api/avis.php';
+      var token = localStorage.getItem('myToken') || '';
+
+      var statusEl = document.getElementById('status');
+      var listEl = document.getElementById('avisList');
+      var countEl = document.getElementById('count');
+
+      function headers() {
+        return { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' };
+      }
+
+      function showError(message, isHtml) {
+        statusEl.style.display = 'block';
+        statusEl.className = 'error';
+        statusEl.innerHTML = isHtml ? message : escapeHtml(message);
+        listEl.style.display = 'none';
+        countEl.textContent = '';
+      }
+
+      function showEmpty(message) {
+        statusEl.style.display = 'block';
+        statusEl.className = 'empty';
+        statusEl.innerHTML = '<strong>Aucun avis</strong><span>' + message + '</span>';
+        listEl.style.display = 'none';
+        countEl.textContent = '0 avis';
+      }
+
+      function escapeHtml(value) {
+        return String(value == null ? '' : value)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      function memberName(avis) {
+        var m = avis.membre || {};
+        return ((m.prenom || '') + ' ' + (m.nom || '')).trim() || 'Membre ' + (m.id || '?');
+      }
+
+      function renderAvis(avisList) {
+        countEl.textContent = avisList.length + (avisList.length === 1 ? ' avis' : ' avis');
+        statusEl.style.display = 'none';
+        listEl.style.display = 'grid';
+        listEl.innerHTML = avisList.map(function (avis) {
+          var m = avis.membre || {};
+          var e = avis.evenement || {};
+          var email = m.email ? ' <span style="color:#64748b;font-weight:400;">(' + escapeHtml(m.email) + ')</span>' : '';
+          var eventTitle = e.titre ? escapeHtml(e.titre) : 'Événement ' + (e.id || '?');
+          var date = avis.dateAvis ? new Date(avis.dateAvis).toLocaleDateString('fr-TN') : '';
+          return '' +
+            '<article class="avis-card" data-id="' + escapeHtml(avis.id) + '">' +
+              '<div class="avis-card__top">' +
+                '<div>' +
+                  '<div class="avis-card__member">' + escapeHtml(memberName(avis)) + email + '</div>' +
+                  '<div class="avis-card__event">' + eventTitle + '</div>' +
+                '</div>' +
+                '<div class="avis-card__date">' + escapeHtml(date) + '</div>' +
+              '</div>' +
+              '<div class="avis-card__content">' + escapeHtml(avis.contenu) + '</div>' +
+              '<div class="avis-card__actions">' +
+                '<button class="btn" data-action="edit" data-id="' + escapeHtml(avis.id) + '">Modifier</button>' +
+                '<button class="btn danger" data-action="delete" data-id="' + escapeHtml(avis.id) + '">Supprimer</button>' +
+              '</div>' +
+            '</article>';
+        }).join('');
+      }
+
+      async function loadAvis() {
+        if (!token) {
+          showError('Session admin introuvable ou expirée. <a class="login-link" href="./">Se connecter</a>', true);
+          return;
+        }
+        try {
+          var res = await fetch(API_BASE + '?action=all', { headers: headers() });
+          if (res.status === 401 || res.status === 403) {
+            showError('Accès refusé ou session expirée. <a class="login-link" href="./">Se reconnecter</a>', true);
+            return;
+          }
+          var data = await res.json();
+          if (!Array.isArray(data)) {
+            showError((data && data.message) || 'Impossible de charger les avis.');
+            return;
+          }
+          renderAvis(data);
+        } catch (err) {
+          showError('Erreur réseau lors du chargement des avis.', false);
+        }
+      }
+
+      async function deleteAvis(id) {
+        if (!confirm('Supprimer cet avis définitivement ?')) return;
+        try {
+          var res = await fetch(API_BASE + '?action=supprimer&id=' + encodeURIComponent(id), {
+            method: 'DELETE',
+            headers: { 'Authorization': 'Bearer ' + token }
+          });
+          if (!res.ok) {
+            var data = await res.json().catch(function () { return {}; });
+            alert(data.message || 'Impossible de supprimer l’avis.');
+            return;
+          }
+          await loadAvis();
+        } catch (err) {
+          alert('Erreur réseau lors de la suppression.');
+        }
+      }
+
+      async function editAvis(id, currentContent) {
+        var next = prompt('Modifier cet avis :', currentContent || '');
+        if (next === null) return;
+        next = next.trim();
+        if (!next) return;
+        try {
+          var res = await fetch(API_BASE + '?action=modifier&id=' + encodeURIComponent(id), {
+            method: 'PUT',
+            headers: headers(),
+            body: JSON.stringify({ contenu: next })
+          });
+          if (!res.ok) {
+            var data = await res.json().catch(function () { return {}; });
+            alert(data.message || 'Impossible de modifier l’avis.');
+            return;
+          }
+          await loadAvis();
+        } catch (err) {
+          alert('Erreur réseau lors de la modification.');
+        }
+      }
+
+      listEl.addEventListener('click', function (event) {
+        var btn = event.target.closest('button[data-action]');
+        if (!btn) return;
+        var id = btn.getAttribute('data-id');
+        if (btn.getAttribute('data-action') === 'delete') {
+          deleteAvis(id);
+        } else if (btn.getAttribute('data-action') === 'edit') {
+          var card = btn.closest('.avis-card');
+          var content = card ? card.querySelector('.avis-card__content').textContent : '';
+          editAvis(id, content);
+        }
+      });
+
+      loadAvis();
+    })();
+  </script>
+</body>
+</html>
