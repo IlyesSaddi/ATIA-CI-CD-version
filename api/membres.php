@@ -128,10 +128,9 @@ function genererReference($nom, $prenom) {
     return 'ATIA-' . $initials . '-' . rand(1000, 9999);
 }
 
-function verrouillerInscription(PDO $db, string $email, string $telephone): void {
+function verrouillerInscription(PDO $db, string $email): void {
     $identifiants = array();
     if ($email !== '') $identifiants[] = 'email:' . strtolower($email);
-    if ($telephone !== '') $identifiants[] = 'telephone:' . $telephone;
     sort($identifiants, SORT_STRING);
 
     $verrous = array();
@@ -191,27 +190,14 @@ switch ($action) {
             }
         }
 
-        verrouillerInscription($db, $email, $telephone);
+        verrouillerInscription($db, $email);
         $db->beginTransaction();
-        $conditions = array('email = ?');
-        $params = array($email);
-        if ($telephone !== '') {
-            $conditions[] = 'telephone = ?';
-            $params[] = $telephone;
-        }
-        $stmt = $db->prepare('SELECT id, email, telephone FROM membre WHERE ' . implode(' OR ', $conditions) . ' LIMIT 1');
-        $stmt->execute($params);
+        $stmt = $db->prepare('SELECT id, email FROM membre WHERE email = ? LIMIT 1');
+        $stmt->execute(array($email));
         $doublon = $stmt->fetch();
         if ($doublon) {
             $db->rollBack();
-            if (strcasecmp(trim((string)$doublon['email']), $email) === 0) {
-                $champ = 'email';
-                $message = 'Cette adresse email est déjà associée à une demande ou à une adhésion ATIA.';
-            } else {
-                $champ = 'telephone';
-                $message = 'Ce numéro de téléphone est déjà associé à une demande ou à une adhésion ATIA.';
-            }
-            jsonResponse(array('code' => 'DUPLICATE_MEMBER', 'field' => $champ, 'message' => $message), 409);
+            jsonResponse(array('code' => 'DUPLICATE_MEMBER', 'field' => 'email', 'message' => 'Cette adresse email est déjà associée à une demande ou à une adhésion ATIA.'), 409);
         }
         $stmt = null;
 

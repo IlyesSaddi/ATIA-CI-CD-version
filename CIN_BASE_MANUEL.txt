@@ -1,0 +1,84 @@
+ATIA — Retrait de la fonctionnalité CIN — Procédure base de données production (phpMyAdmin)
+=========================================================================================
+Date: 2026-12-29
+Projet: final_project/
+
+IMPORTANT
+- La colonne cin_numero et les anciennes données CIN doivent rester (règle du projet).
+- L'API patchée écrit '' (vide) ou NULL dans cin_numero et NULL dans cin_image_id pour les nouvelles inscriptions.
+- Ne pas exécuter DROP COLUMN ni DELETE de données/images pour simplement retirer la fonctionnalité.
+- Ne pas modifier la base si le seul objectif est de retirer la fonctionnalité : le code suffit.
+- Toute modification de données existantes doit être précédée d'une sauvegarde complète.
+
+1. VERIFICATION EN LECTURE SEULE (onglet SQL de phpMyAdmin)
+----------------------------------------
+SHOW COLUMNS FROM membre LIKE 'cin%';
+
+SELECT id, nom, prenom, email, cin_numero, cin_image_id, date_submission
+FROM membre
+ORDER BY id DESC
+LIMIT 20;
+
+Interpretation:
+- Les anciennes lignes (ex. IDs 3 et 4) gardent leurs anciens CIN et images : c'est normal.
+- Images CIN : ID 22 pour le membre 3, ID 25 pour le membre 4.
+- Images justificatif/recu : 23/24 pour le membre 3, 27/26 pour le membre 4.
+- Après déploiement de l'API patchée, une nouvelle inscription doit avoir cin_numero = '' ou NULL et cin_image_id = NULL.
+- Si une nouvelle inscription a encore un CIN, le live utilise encore l'ancienne API.
+
+2. VOIR LES DONNEES SANS LE CIN (sans modifier la table)
+----------------------------------------
+Requete simple:
+SELECT id, nom, prenom, email, telephone, date_naissance, statut,
+       consentement, statut_membre, reference_membre, date_adhesion,
+       date_submission, justificatif_image_id, recu_paiement_image_id
+FROM membre;
+
+Vue optionnelle (non destructive):
+CREATE OR REPLACE VIEW membre_sans_cin AS
+SELECT id, nom, prenom, email, telephone, date_naissance, statut,
+       consentement, statut_membre, reference_membre, date_adhesion,
+       date_submission, justificatif_image_id, recu_paiement_image_id
+FROM membre;
+
+Puis:
+SELECT * FROM membre_sans_cin;
+
+La vue n'expose pas le CIN ; la table et les données restent intactes.
+
+3. SI TU VEUX NEUTRALISER LES ANCIENNES VALEURS (attention : modifie des données existantes)
+----------------------------------------
+Cela contredit la règle "ne pas supprimer les anciennes données CIN". À faire seulement si tu acceptes explicitement de modifier les données existantes.
+Avant tout:
+- Exporter une sauvegarde complète de la base (onglet Exporter -> SQL -> Exporter).
+
+Neutraliser les anciens numeros CIN (conserve la colonne et les lignes):
+UPDATE membre SET cin_numero = NULL
+WHERE cin_numero IS NOT NULL AND TRIM(cin_numero) <> '';
+
+Detacher les images CIN des membres (conserve les lignes d'images, mais les images deviennent orphelines):
+UPDATE membre SET cin_image_id = NULL
+WHERE cin_image_id IS NOT NULL;
+
+Ces UPDATE ne suppriment pas les lignes ni les images. Les images CIN restantes sont orphelines.
+Ne pas exécuter :
+- DELETE FROM image ... (supprime des données d'images existantes)
+- ALTER TABLE membre DROP COLUMN cin_numero / cin_image_id (l'API écrit encore dans ces colonnes ; la suppression casserait les nouvelles inscriptions et interdit de conserver les anciennes données).
+
+4. FICHIERS A REMPLACER MANIULIERIE SUR LE SERVEUR (si tu fais le deploiement a la main)
+----------------------------------------
+- api/membres.php
+- api/auth.php
+- admin/main-RGVGGMNR.js
+- frontend-admin/dist/atia-admin-staging/browser/main-RGVGGMNR.js (si cette copie est servie)
+- frontend-admin/dist/atia-frontend/browser/main-5H47HQF5.js (si cette copie est servie)
+- Le bundle public (main-RFAQIEPB.js / l'équivalent) si tu veux le formulaire de creation de compte retirer.
+Apres remplacement:
+- Hard refresh / navigation privee.
+- Un nouveau nom de bundle est plus fiable que le meme fichier en cache.
+- Tester une nouvelle inscription sans CIN et verifier la ligne en base (cin_numero vide/NULL, cin_image_id NULL).
+- Tester le detail administrateur sans champ CIN.
+
+5. RECOMMENDATION FINAL
+----------------------------------------
+Garder les colonnes et les anciennes données. Remplacer les fichiers patches. Verifier une nouvelle inscription sans CIN. Ne pas faire de DDL/DML destructif.
