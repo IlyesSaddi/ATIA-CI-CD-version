@@ -2,7 +2,7 @@
 // ============================================================
 // api/membres.php — Gestion complète des membres
 // ============================================================
-require_once '../config/db.php';
+require_once __DIR__ . '/../config/db.php';
 
 $action = isset($_GET['action']) ? sanitize($_GET['action']) : '';
 $id     = isset($_GET['id'])     ? (int)$_GET['id']         : 0;
@@ -129,6 +129,39 @@ function genererReference($nom, $prenom) {
     return 'ATIA-' . $initials . '-' . rand(1000, 9999);
 }
 
+function verrouillerInscription(PDO $db, string $email, string $telephone, string $cinNumero): void {
+    $identifiants = array();
+    if ($email !== '') $identifiants[] = 'email:' . strtolower($email);
+    if ($telephone !== '') $identifiants[] = 'telephone:' . $telephone;
+    if ($cinNumero !== '') $identifiants[] = 'cin:' . $cinNumero;
+    sort($identifiants, SORT_STRING);
+
+    $verrous = array();
+    register_shutdown_function(static function () use ($db, &$verrous): void {
+        foreach (array_reverse($verrous) as $verrou) {
+            try {
+                $stmt = $db->prepare('SELECT RELEASE_LOCK(?)');
+                $stmt->execute(array($verrou));
+            } catch (Throwable $e) {
+                error_log('ATIA registration lock release failed: ' . $e->getMessage());
+            }
+        }
+    });
+
+    foreach ($identifiants as $identifiant) {
+        $nomVerrou = 'atia-inscription-' . substr(hash('sha256', $identifiant), 0, 47);
+        $stmt = $db->prepare('SELECT GET_LOCK(?, 5)');
+        $stmt->execute(array($nomVerrou));
+        if ((int)$stmt->fetchColumn() !== 1) {
+            jsonResponse(array(
+                'code' => 'REGISTRATION_BUSY',
+                'message' => 'Une demande similaire est en cours. Veuillez réessayer dans quelques instants.'
+            ), 503);
+        }
+        $verrous[] = $nomVerrou;
+    }
+}
+
 switch ($action) {
 
     // POST ?action=ajouter — Inscription d'un nouveau membre
@@ -139,10 +172,10 @@ switch ($action) {
         $nom          = sanitize($body['nom'] ?? '');
         $prenom       = sanitize($body['prenom'] ?? '');
         $email        = trim((string)($body['email'] ?? ''));
-        $telephone    = sanitize($body['telephone'] ?? '');
+        $telephone    = trim((string)($body['telephone'] ?? ''));
         $dateNaissance= sanitize($body['dateNaissance'] ?? '');
         $statut       = sanitize($body['statut'] ?? 'ETUDIANT');
-        $cinNumero    = sanitize($body['cinNumero'] ?? '');
+        $cinNumero    = trim((string)($body['cinNumero'] ?? ''));
         $consentement = isset($body['consentement']) ? (int)$body['consentement'] : 0;
         $centres      = isset($body['centresInteret']) && is_array($body['centresInteret']) ? $body['centresInteret'] : array();
         $cinImageId   = !empty($body['cinImageId']) ? (int)$body['cinImageId'] : null;
@@ -152,7 +185,9 @@ switch ($action) {
         if ($nom === '' || $prenom === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             jsonResponse(array('message' => 'Nom, prénom et email valide requis.'), 400);
         }
-        $email = sanitize($email);
+        if ($cinNumero !== '' && !preg_match('/^[0-9]{8}$/', $cinNumero)) {
+            jsonResponse(array('field' => 'cinNumero', 'message' => 'Le numéro CIN doit contenir exactement 8 chiffres.'), 400);
+        }
         if (!in_array($statut, array('CHERCHEUR', 'ENSEIGNANT', 'ETUDIANT', 'PROFESSIONNEL'), true)) {
             jsonResponse(array('message' => 'Statut invalide.'), 400);
         }
@@ -163,10 +198,34 @@ switch ($action) {
             }
         }
 
-        $stmt = $db->prepare('SELECT id FROM membre WHERE email = ? OR (cin_numero <> "" AND cin_numero = ?) OR (telephone <> "" AND telephone = ?) LIMIT 1');
-        $stmt->execute(array($email, $cinNumero, $telephone));
-        if ($stmt->fetchColumn()) {
-            jsonResponse(array('message' => 'Un membre avec cet email, ce téléphone ou ce numéro CIN existe déjà.'), 409);
+        verrouillerInscription($db, $email, $telephone, $cinNumero);
+        $db->beginTransaction();
+        $conditions = array('email = ?');
+        $params = array($email);
+        if ($telephone !== '') {
+            $conditions[] = 'telephone = ?';
+            $params[] = $telephone;
+        }
+        if ($cinNumero !== '') {
+            $conditions[] = 'cin_numero = ?';
+            $params[] = $cinNumero;
+        }
+        $stmt = $db->prepare('SELECT id, email, telephone, cin_numero FROM membre WHERE ' . implode(' OR ', $conditions) . ' LIMIT 1');
+        $stmt->execute($params);
+        $doublon = $stmt->fetch();
+        if ($doublon) {
+            $db->rollBack();
+            if (strcasecmp(trim((string)$doublon['email']), $email) === 0) {
+                $champ = 'email';
+                $message = 'Cette adresse email est déjà associée à une demande ou à une adhésion ATIA.';
+            } elseif ($telephone !== '' && trim((string)$doublon['telephone']) === $telephone) {
+                $champ = 'telephone';
+                $message = 'Ce numéro de téléphone est déjà associé à une demande ou à une adhésion ATIA.';
+            } else {
+                $champ = 'cinNumero';
+                $message = 'Ce numéro CIN est déjà associé à une demande ou à une adhésion ATIA.';
+            }
+            jsonResponse(array('code' => 'DUPLICATE_MEMBER', 'field' => $champ, 'message' => $message), 409);
         }
         $stmt = null;
 
@@ -202,13 +261,12 @@ switch ($action) {
         }
 
         if ($statutMembre === 'EN_ATTENTE') {
-            try {
-                $stmt = $db->prepare("INSERT INTO notification (titre, message, type, lue, date_creation, admin_id, membre_id) SELECT 'Nouvelle demande d\'adhésion', ?, 'DEMANDE_ADHESION', 0, NOW(), id, ? FROM admin");
-                $stmt->execute(array('Nouvelle demande d\'adhésion de ' . $prenom . ' ' . $nom . ' (' . $reference . ')', $newId));
-                $stmt = null;
-            } catch (Exception $e) {
-            }
+            $stmt = $db->prepare("INSERT INTO notification (titre, message, type, lue, date_creation, admin_id, membre_id) SELECT 'Nouvelle demande d\'adhésion', ?, 'DEMANDE_ADHESION', 0, NOW(), id, ? FROM admin");
+            $stmt->execute(array('Nouvelle demande d\'adhésion de ' . $prenom . ' ' . $nom . ' (' . $reference . ')', $newId));
+            $stmt = null;
         }
+
+        $db->commit();
 
         $membreCree = getMembreComplet($db, $newId);
         if ($activationLien) {
