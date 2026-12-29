@@ -27,6 +27,185 @@ function throttleAnonymousUpload(int $max = 12, int $window = 3600): void {
     @file_put_contents($file, implode("\n", $hits), LOCK_EX);
 }
 
+function encodeImageResource($src, $mime, $quality) {
+    ob_start();
+    $outMime = $mime;
+    switch ($mime) {
+        case 'image/png':
+            imagepng($src, null, 9);
+            break;
+        case 'image/gif':
+            imagegif($src);
+            break;
+        case 'image/webp':
+            if (function_exists('imagewebp')) {
+                imagewebp($src, null, $quality);
+            } else {
+                imagejpeg($src, null, $quality);
+                $outMime = 'image/jpeg';
+            }
+            break;
+        default:
+            imagejpeg($src, null, $quality);
+            $outMime = 'image/jpeg';
+    }
+    $data = ob_get_clean();
+    return [is_string($data) ? $data : '', $outMime];
+}
+
+function rotateResource90($src, $clockwise) {
+    $w = imagesx($src);
+    $h = imagesy($src);
+    $dst = imagecreatetruecolor($h, $w);
+    imagealphablending($dst, false);
+    imagesavealpha($dst, true);
+    $transparent = imagecolorallocatealpha($dst, 0, 0, 0, 127);
+    imagefill($dst, 0, 0, $transparent);
+    imagealphablending($dst, true);
+    for ($y = 0; $y < $h; $y++) {
+        for ($x = 0; $x < $w; $x++) {
+            $color = imagecolorat($src, $x, $y);
+            $nx = $clockwise ? ($h - 1 - $y) : $y;
+            $ny = $clockwise ? $x : ($w - 1 - $x);
+            imagesetpixel($dst, $nx, $ny, $color);
+        }
+    }
+    imagedestroy($src);
+    return $dst;
+}
+
+function transposeResource($src, $transverse) {
+    $w = imagesx($src);
+    $h = imagesy($src);
+    $dst = imagecreatetruecolor($h, $w);
+    imagealphablending($dst, false);
+    imagesavealpha($dst, true);
+    $transparent = imagecolorallocatealpha($dst, 0, 0, 0, 127);
+    imagefill($dst, 0, 0, $transparent);
+    imagealphablending($dst, true);
+    for ($y = 0; $y < $h; $y++) {
+        for ($x = 0; $x < $w; $x++) {
+            $color = imagecolorat($src, $x, $y);
+            if ($transverse) {
+                $nx = ($h - 1 - $y);
+                $ny = ($w - 1 - $x);
+            } else {
+                $nx = $y;
+                $ny = $x;
+            }
+            imagesetpixel($dst, $nx, $ny, $color);
+        }
+    }
+    imagedestroy($src);
+    return $dst;
+}
+
+function orientImageResource($src, $tmpPath) {
+    $orientation = 1;
+    if (function_exists('exif_read_data')) {
+        $exif = @exif_read_data($tmpPath);
+        if (is_array($exif) && isset($exif['Orientation'])) $orientation = (int)$exif['Orientation'];
+    }
+    switch ($orientation) {
+        case 2:
+            imageflip($src, IMG_FLIP_HORIZONTAL);
+            break;
+        case 3:
+            $rotated = imagerotate($src, 180, 0);
+            if ($rotated !== false) {
+                imagedestroy($src);
+                $src = $rotated;
+            }
+            break;
+        case 4:
+            imageflip($src, IMG_FLIP_VERTICAL);
+            break;
+        case 5:
+            $src = transposeResource($src, false);
+            break;
+        case 6:
+            $src = rotateResource90($src, true);
+            break;
+        case 7:
+            $src = transposeResource($src, true);
+            break;
+        case 8:
+            $src = rotateResource90($src, false);
+            break;
+    }
+    return $src;
+}
+
+function compressImageUpload($tmpPath, $data, $mime) {
+    if (strlen($data) <= 800000) return [$data, $mime];
+    if (!function_exists('imagecreatefromstring') || !function_exists('imagecreatetruecolor')) return [$data, $mime];
+    $src = @imagecreatefromstring($data);
+    if (!$src) return [$data, $mime];
+    $w = imagesx($src);
+    $h = imagesy($src);
+    $maxDim = 1600;
+    $scale = min(1.0, $maxDim / max($w, $h));
+    $tw = max(1, (int)round($w * $scale));
+    $th = max(1, (int)round($h * $scale));
+    $resized = imagecreatetruecolor($tw, $th);
+    imagealphablending($resized, false);
+    imagesavealpha($resized, true);
+    $transparent = imagecolorallocatealpha($resized, 0, 0, 0, 127);
+    imagefill($resized, 0, 0, $transparent);
+    imagealphablending($resized, true);
+    imagecopyresampled($resized, $src, 0, 0, 0, 0, $tw, $th, $w, $h);
+    imagedestroy($src);
+    $oriented = orientImageResource($resized, $tmpPath);
+    if ($oriented !== $resized) {
+        imagedestroy($resized);
+        $resized = $oriented;
+    }
+    $target = 800000;
+    $candidates = [];
+    if (in_array($mime, ['image/png', 'image/jpeg', 'image/gif', 'image/webp'], true)) {
+        $candidates[] = encodeImageResource($resized, $mime, 82);
+        if (strlen($candidates[0][0]) > $target) {
+            $candidates[] = encodeImageResource($resized, 'image/jpeg', 80);
+            $candidates[] = encodeImageResource($resized, 'image/jpeg', 65);
+        }
+    } else {
+        $candidates[] = encodeImageResource($resized, 'image/jpeg', 80);
+    }
+    foreach ($candidates as [$out, $outMime]) {
+        if ($out !== '' && strlen($out) <= $target) {
+            imagedestroy($resized);
+            return [$out, $outMime];
+        }
+    }
+    $tw2 = max(1, (int)round($tw * 1200 / max($tw, $th)));
+    $th2 = max(1, (int)round($th * 1200 / max($tw, $th)));
+    $small = imagecreatetruecolor($tw2, $th2);
+    imagealphablending($small, false);
+    imagesavealpha($small, true);
+    imagecopyresampled($small, $resized, 0, 0, 0, 0, $tw2, $th2, $tw, $th);
+    imagedestroy($resized);
+    [$out, $outMime] = encodeImageResource($small, 'image/jpeg', 60);
+    imagedestroy($small);
+    if ($out !== '' && strlen($out) <= 950000) return [$out, $outMime];
+    return [$data, $mime];
+}
+
+function imageExtensionForMime($mime) {
+    $map = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/gif' => 'gif',
+        'image/webp' => 'webp',
+    ];
+    return $map[$mime] ?? 'bin';
+}
+
+function applyImageExtension($fileName, $mime) {
+    $ext = imageExtensionForMime($mime);
+    $base = preg_replace('/\.[^.]+$/', '', $fileName);
+    return $base . '.' . $ext;
+}
+
 switch ($action) {
 
     // POST ?action=upload — Téléverser une image
@@ -56,6 +235,9 @@ switch ($action) {
         if ($fileData === false || !is_string($detectedMime) || !in_array($detectedMime, $allowedTypes, true)) {
             jsonResponse(array('error' => 'Type de fichier non autorisé. Uniquement images JPEG, PNG, GIF ou WebP acceptées.'), 400);
         }
+
+        [$fileData, $detectedMime] = compressImageUpload($tmpName, $fileData, $detectedMime);
+        $fileName = applyImageExtension($fileName, $detectedMime);
 
         $stmt = $db->prepare('INSERT INTO image (name, type, image) VALUES (?, ?, ?)');
         $stmt->execute(array($fileName, $detectedMime, $fileData));
