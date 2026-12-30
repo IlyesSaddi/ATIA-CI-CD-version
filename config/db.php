@@ -61,7 +61,7 @@ define('DB_HOST', env('DB_HOST', 'localhost'));
 define('DB_PORT', env('DB_PORT', '3306'));
 define('DB_NAME', env('DB_NAME', 'atia_local'));
 define('DB_USER', env('DB_USER', 'atia_dev'));
-define('DB_PASS', env('DB_PASS','xPu8x57%7'));
+define('DB_PASS', env('DB_PASS',));
 define('DB_CHARSET', env('DB_CHARSET', 'utf8mb4'));
 
 define('JWT_SECRET', env('JWT_SECRET'));
