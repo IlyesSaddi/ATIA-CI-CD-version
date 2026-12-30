@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+.angular/
+*.log
+.vscode/
+*.bak
+*.bak-*
+api/auth-debug.php
+**/secrets.php
+*.save

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <base href="./">
+  <title>Notifications | ATIA Admin</title>
+  <link rel="stylesheet" href="notifications.css">
+  <script src="auth-guard.js"></script>
+<script src="notifications.js" defer></script>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <a class="back-link" href="./">← Retour au tableau de bord</a>
+      <span class="brand">ATIA <span>Administration</span></span>
+    </header>
+    <section class="panel" aria-labelledby="page-title">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">CENTRE DE NOTIFICATIONS</p>
+          <h1 id="page-title">Toutes les notifications</h1>
+          <p id="summary" class="summary" aria-live="polite">Chargement…</p>
+        </div>
+        <button id="mark-all" class="primary-button" type="button" disabled>Tout lire</button>
+      </div>
+      <div id="notice" class="notice" role="status" aria-live="polite">Chargement des notifications…</div>
+      <ol id="notifications" class="notification-list" aria-live="polite"></ol>
+    </section>
+  </main>
+</body>
+</html>
