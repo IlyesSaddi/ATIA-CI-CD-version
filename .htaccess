@@ -5,7 +5,7 @@ RewriteEngine On
 
 # Preserve Authorization header for PHP JWT authentication
 RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
-RewriteBase /atia-staging/
+RewriteBase /
 
 # Protect configuration and sensitive files
 RewriteRule ^(config|logs)(/|$) - [F,L]
