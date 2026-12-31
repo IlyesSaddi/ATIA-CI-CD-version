@@ -1,13 +1,35 @@
+# Environment and secrets
 .env
 .env.*
 !.env.example
+
+# Dependencies and build output
 node_modules/
 dist/
 .angular/
-*.log
+
+# Editors and OS files
 .vscode/
-*.bak
-*.bak-*
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs, backups and temporary files
+*.log
+logs/
+*.bak*
+*.save
+*.orig
+*.rej
+*.tmp
+
+# Debug and secret files
 api/auth-debug.php
 **/secrets.php
-*.save
+*.sql
+*.sqlite
+*.db
+*.pem
+*.key
+*.p12
+*.pfx

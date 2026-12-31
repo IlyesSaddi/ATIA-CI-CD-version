@@ -7,10 +7,10 @@ RewriteEngine On
 RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 RewriteBase /
 
-# Protect configuration and sensitive files
-RewriteRule ^(config|logs)(/|$) - [F,L]
-RewriteRule ^\. - [F,L]
-RewriteRule \.(sql|md|sh|env|log)$ - [F,L]
+# Protect configuration, build folders and sensitive files
+RewriteRule ^(config|logs|frontend-public|frontend-admin|node_modules)(/|$) - [F,L]
+RewriteRule ^(\.git|\.env|\.env\..*|\.htaccess|\.user.ini|\.DS_Store) - [F,L]
+RewriteRule \.(bak|old|orig|save|swp|tmp|sql|sqlite|db|log|sh|key|pem|p12|pfx)$ - [F,L]
 
 # API routes
 RewriteRule ^api/valider-adherent/?$ api/validation.php [END,QSA]
