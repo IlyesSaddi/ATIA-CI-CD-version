@@ -22,18 +22,34 @@ export function getInitials(name: string | null | undefined): string {
 
 export function toAvisItem(avis: Avis): AvisItem {
   const author = avis.membre;
-  const authorId = Number(author?.id ?? (avis as any).membreId ?? 0);
+  const authorId = Number(
+    avis.authorId ??
+      author?.id ??
+      (avis as any).membreId ??
+      0
+  );
   const authorName =
+    avis.authorName?.trim() ||
     `${author?.prenom ?? ''} ${author?.nom ?? ''}`.trim() ||
     (authorId > 0 ? `Membre ${authorId}` : 'Membre inconnu');
 
   const event = avis.evenement;
-  const eventId = Number(event?.id ?? (avis as any).evenementId ?? 0);
+  const eventId = Number(
+    avis.eventId ??
+      event?.id ??
+      (avis as any).evenementId ??
+      0
+  );
   const eventTitle =
+    avis.eventTitle?.trim() ||
     event?.titre?.trim() ||
     (avis as any).evenementTitre?.trim() ||
     (eventId > 0 ? `Événement ${eventId}` : 'Événement inconnu');
-  const eventDate = event?.date ?? (avis as any).evenementDate ?? undefined;
+  const eventDate =
+    event?.date ??
+    (avis as any).evenementDate ??
+    (avis as any).eventDate ??
+    undefined;
 
   return {
     id: Number(avis.id ?? 0),

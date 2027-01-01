@@ -10,6 +10,31 @@
         </p>
       </div>
 
+      <div class="ma-tabs" role="tablist" aria-label="Filtre des avis">
+        <button
+          type="button"
+          role="tab"
+          class="ma-tabs__tab"
+          [class.ma-tabs__tab--active]="activeTab === 'all'"
+          [attr.aria-selected]="activeTab === 'all'"
+          [disabled]="loading"
+          (click)="setActiveTab('all')">
+          Tous les avis (par événement)
+          <span class="ma-tabs__count">{{ allAvisItems.length }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="ma-tabs__tab"
+          [class.ma-tabs__tab--active]="activeTab === 'mine'"
+          [attr.aria-selected]="activeTab === 'mine'"
+          [disabled]="loading"
+          (click)="setActiveTab('mine')">
+          Mes avis
+          <span class="ma-tabs__count">{{ mineAvisItems.length }}</span>
+        </button>
+      </div>
+
       @if (loading) {
         <div class="ma-loading" role="status">
           <span class="ma-spinner" aria-hidden="true"></span>
@@ -131,15 +156,22 @@
               </svg>
             </div>
             <p class="ma-empty__text">
-              Vous n'avez pas encore publié d'avis. Utilisez le formulaire ci-dessus pour partager votre expérience.
+              @if (activeTab === 'all') {
+                Aucun avis publié pour le moment. Revenez bientôt pour découvrir l'expérience des membres.
+              } @else {
+                Vous n'avez pas encore publié d'avis. Utilisez le formulaire ci-dessus pour partager votre expérience.
+              }
             </p>
             <a routerLink="/evenements" class="ma-empty__link">Voir les événements</a>
           </div>
         } @else if (groupedAvis.length > 0) {
           <div class="ma-reviews__head">
             <div>
-              <h2>Mes avis</h2>
-              <p>{{ avisItems.length }} avis publié{{ avisItems.length > 1 ? 's' : '' }}</p>
+              <h2>{{ activeTab === 'all' ? 'Tous les avis' : 'Mes avis' }}</h2>
+              <p>
+                {{ avisItems.length }} avis publié{{ avisItems.length > 1 ? 's' : '' }}
+                @if (activeTab === 'all') {par événement}
+              </p>
             </div>
           </div>
 
@@ -195,12 +227,14 @@
                             Annuler
                           </button>
                         } @else {
-                          <button type="button" class="ma-btn ma-btn--edit" (click)="startEdit(avis)">
-                            Modifier
-                          </button>
-                          <button type="button" class="ma-btn ma-btn--delete" (click)="askDelete(avis)">
-                            Supprimer
-                          </button>
+                          @if (activeTab === 'mine') {
+                            <button type="button" class="ma-btn ma-btn--edit" (click)="startEdit(avis)">
+                              Modifier
+                            </button>
+                            <button type="button" class="ma-btn ma-btn--delete" (click)="askDelete(avis)">
+                              Supprimer
+                            </button>
+                          }
                         }
                       </app-avis-review-card>
                     }

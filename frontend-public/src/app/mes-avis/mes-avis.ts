@@ -40,6 +40,10 @@ export class MesAvis implements OnInit {
   avisItems: AvisItem[] = [];
   groupedAvis: AvisParEvenement[] = [];
   evenements: Evenement[] = [];
+  allAvisItems: AvisItem[] = [];
+  mineAvisItems: AvisItem[] = [];
+
+  activeTab: 'all' | 'mine' = 'all';
 
   form: FormGroup;
   loading = true;
@@ -92,26 +96,27 @@ export class MesAvis implements OnInit {
     this.currentPrefillEventId =
       Number.isFinite(rawEventId) && rawEventId > 0 ? rawEventId : null;
 
-    this.loadData(membreId, this.currentPrefillEventId);
+    this.loadData(this.currentPrefillEventId);
   }
 
-  private loadData(membreId: number, prefillEventId: number | null): void {
+  private loadData(prefillEventId: number | null): void {
     this.loading = true;
     this.canRetry = false;
     this.errorMessage = '';
     this.successMessage = '';
 
     forkJoin({
-      avis: this.avisService.getAvisByMembre(membreId),
+      all: this.avisService.getTousAvis(),
+      mine: this.avisService.getMesAvis(),
       evenements: this.evenementService.listeEvenements(),
     }).subscribe({
-      next: ({ avis, evenements }) => {
+      next: ({ all, mine, evenements }) => {
         this.evenements = [...evenements].sort(
           (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
         );
-        this.avisItems = avis.map(toAvisItem);
-        this.groupedAvis = groupAvisParEvenement(this.avisItems);
-        this.ensureDefaultExpanded();
+        this.allAvisItems = all.map(toAvisItem);
+        this.mineAvisItems = mine.map(toAvisItem);
+        this.applyTab(this.activeTab, true);
 
         if (prefillEventId) {
           const event = this.evenements.find(e => e.id === prefillEventId);
@@ -135,11 +140,13 @@ export class MesAvis implements OnInit {
         this.loading = false;
         this.cd.detectChanges();
       },
-      error: () => {
+      error: (error) => {
         this.loading = false;
         this.canRetry = true;
-        this.errorMessage =
-          'Impossible de charger vos avis et les événements. Vérifiez votre connexion.';
+        this.errorMessage = this.errorMessageFrom(
+          error,
+          'Impossible de charger vos avis et les événements. Vérifiez votre connexion.'
+        );
         this.cd.detectChanges();
       },
     });
@@ -147,13 +154,27 @@ export class MesAvis implements OnInit {
 
   retryLoad(): void {
     if (!this.currentMembreId) return;
-    this.loadData(this.currentMembreId, this.currentPrefillEventId);
+    this.loadData(this.currentPrefillEventId);
   }
 
-  private ensureDefaultExpanded(): void {
-    if (this.groupedAvis.length > 0 && this.expandedEventIds.size === 0) {
-      this.expandedEventIds.add(this.groupedAvis[0].eventId);
+  private applyTab(tab: 'all' | 'mine', expandFirst = false): void {
+    this.activeTab = tab;
+    this.avisItems = tab === 'all' ? this.allAvisItems : this.mineAvisItems;
+    this.groupedAvis = groupAvisParEvenement(this.avisItems);
+
+    if (expandFirst || this.expandedEventIds.size === 0) {
+      this.expandedEventIds.clear();
+      if (this.groupedAvis.length > 0) {
+        this.expandedEventIds.add(this.groupedAvis[0].eventId);
+      }
     }
+  }
+
+  setActiveTab(tab: 'all' | 'mine'): void {
+    if (this.activeTab === tab) return;
+    this.expandedEventIds.clear();
+    this.applyTab(tab);
+    this.cd.detectChanges();
   }
 
   isEventExpanded(eventId: number): boolean {
@@ -179,6 +200,18 @@ export class MesAvis implements OnInit {
 
   roundRating(value: number): number {
     return Math.round(value);
+  }
+
+  private errorMessageFrom(error: unknown, fallback: string): string {
+    const anyError = error as { error?: any; message?: string } | null;
+    const body = anyError?.error;
+    const message =
+      typeof body === 'string'
+        ? body
+        : body?.message ??
+          (typeof body?.error === 'string' ? body.error : body?.error?.message) ??
+          anyError?.message;
+    return message || fallback;
   }
 
   submitAvis(): void {
@@ -214,27 +247,34 @@ export class MesAvis implements OnInit {
         this.prefilledEventId = null;
         this.expandedEventIds.add(evenementId);
         this.successMessage = 'Votre avis a été publié avec succès.';
-        this.reloadReviews(membreId);
+        this.reloadReviews();
       },
       error: err => {
         this.submitting = false;
-        this.errorMessage =
-          err?.status === 403
-            ? 'Vous devez être connecté pour publier un avis.'
-            : 'Impossible de publier votre avis. Veuillez réessayer.';
+        this.errorMessage = this.errorMessageFrom(
+          err,
+          'Impossible de publier votre avis. Veuillez réessayer.'
+        );
       },
     });
   }
 
-  private reloadReviews(membreId: number): void {
-    this.avisService.getAvisByMembre(membreId).subscribe({
-      next: avis => {
-        this.avisItems = avis.map(toAvisItem);
-        this.groupedAvis = groupAvisParEvenement(this.avisItems);
+  private reloadReviews(): void {
+    forkJoin({
+      all: this.avisService.getTousAvis(),
+      mine: this.avisService.getMesAvis(),
+    }).subscribe({
+      next: ({ all, mine }) => {
+        this.allAvisItems = all.map(toAvisItem);
+        this.mineAvisItems = mine.map(toAvisItem);
+        this.applyTab(this.activeTab, false);
         this.cd.detectChanges();
       },
-      error: () => {
-        this.errorMessage = 'Avis publié, mais impossible de recharger la liste.';
+      error: (error) => {
+        this.errorMessage = this.errorMessageFrom(
+          error,
+          'Avis publié, mais impossible de recharger la liste.'
+        );
       },
     });
   }
@@ -255,18 +295,17 @@ export class MesAvis implements OnInit {
 
     this.avisService.modifierAvis(avis.id, contenu).subscribe({
       next: () => {
-        this.avisItems = this.avisItems.map(item =>
-          item.id === avis.id ? { ...item, content: contenu } : item
-        );
-        this.groupedAvis = groupAvisParEvenement(this.avisItems);
         this.editingId = null;
         this.editingContenu = '';
         this.successMessage = 'Avis modifié avec succès.';
         this.errorMessage = '';
-        this.cd.detectChanges();
+        this.reloadReviews();
       },
-      error: () => {
-        this.errorMessage = 'Impossible de modifier cet avis. Veuillez réessayer.';
+      error: (error) => {
+        this.errorMessage = this.errorMessageFrom(
+          error,
+          'Impossible de modifier cet avis. Veuillez réessayer.'
+        );
       },
     });
   }
@@ -291,16 +330,17 @@ export class MesAvis implements OnInit {
 
     this.avisService.supprimerAvis(id).subscribe({
       next: () => {
-        this.avisItems = this.avisItems.filter(item => item.id !== id);
-        this.groupedAvis = groupAvisParEvenement(this.avisItems);
         this.confirmVisible = false;
         this.pendingDeleteId = null;
         this.successMessage = 'Avis supprimé avec succès.';
         this.errorMessage = '';
-        this.cd.detectChanges();
+        this.reloadReviews();
       },
-      error: () => {
-        this.errorMessage = 'Impossible de supprimer cet avis. Veuillez réessayer.';
+      error: (error) => {
+        this.errorMessage = this.errorMessageFrom(
+          error,
+          'Impossible de supprimer cet avis. Veuillez réessayer.'
+        );
       },
     });
   }

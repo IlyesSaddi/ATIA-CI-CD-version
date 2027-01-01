@@ -158,8 +158,39 @@ function hydrateAvis($a, $db = null) {
     }
     $a['commentaire'] = $a['contenu'] ?? '';
     $a['statut'] = $a['statut'] ?? 'PUBLISHED';
+    $a['authorId'] = $a['membre_id'] ?? null;
+    $a['eventId'] = $a['evenement_id'] ?? null;
+    $a['eventTitle'] = $a['evenement_titre'] ?? null;
+    $a['authorName'] = trim(($a['prenom'] ?? '') . ' ' . ($a['nom'] ?? ''));
+    if ($a['authorName'] === '' && $a['authorId'] !== null) {
+        $a['authorName'] = 'Membre ' . $a['authorId'];
+    }
     unset($a['nom'], $a['prenom'], $a['email'], $a['evenement_image_id']);
     return $a;
+}
+
+function avisIsAdmin(array $auth): bool {
+    return in_array($auth['role'] ?? null, ['ADMIN', 'ADMINISTRATIF'], true);
+}
+
+function avisRequireMemberOrAdmin(): array {
+    $auth = requireAuth(['MEMBRE', 'ADMIN', 'ADMINISTRATIF']);
+    if (($auth['role'] ?? null) === 'MEMBRE') {
+        $memberId = (int)($auth['id'] ?? $auth['membreId'] ?? $auth['membre_id'] ?? 0);
+        if ($memberId > 0) {
+            $stmt = getDB()->prepare('SELECT statut_membre FROM membre WHERE id = ? LIMIT 1');
+            $stmt->execute([$memberId]);
+            $membre = $stmt->fetch();
+            if ($membre && $membre['statut_membre'] !== 'ACTIF') {
+                jsonResponse(['message' => 'Compte membre non actif.', 'code' => 'forbidden_role'], 403);
+            }
+        }
+        $status = $auth['statutMembre'] ?? $auth['statusMembre'] ?? $auth['statut_membre'] ?? null;
+        if ($status !== null && $status !== 'ACTIF') {
+            jsonResponse(['message' => 'Compte membre non actif.', 'code' => 'forbidden_role'], 403);
+        }
+    }
+    return $auth;
 }
 
 function fetchAvisRows(PDO $db, string $sql, array $params = array()): array {
@@ -202,6 +233,8 @@ if ($action === '') {
         $action = 'ajouter';
     } elseif (isset($_GET['evenement_id']) || isset($_GET['evenementId'])) {
         $action = 'by-evenement';
+    } elseif ($method === 'GET') {
+        $action = 'published';
     } else {
         $action = 'all';
     }
@@ -213,14 +246,14 @@ try {
         // POST ?action=ajouter — Ajouter un avis
         case 'ajouter':
             if ($method !== 'POST') jsonResponse(array('error' => 'Méthode non autorisée'), 405);
-            $auth = requireAuth(['MEMBRE', 'ADMIN', 'ADMINISTRATIF']);
+            $auth = avisRequireMemberOrAdmin();
             $contenu     = sanitize($body['commentaire'] ?? $body['contenu'] ?? '');
             $tokenMemberId = (int)($auth['id'] ?? $auth['membreId'] ?? $auth['sub'] ?? 0);
             $membreId    = (int)($body['membre_id'] ?? $body['membreId'] ?? $tokenMemberId);
             $evenementId = (int)($body['evenement_id'] ?? $body['evenementId'] ?? 0);
             $note        = max(0, min(5, (int)($body['note'] ?? 0)));
             if (($auth['role'] ?? null) !== 'ADMIN' && ($auth['role'] ?? null) !== 'ADMINISTRATIF' && $tokenMemberId !== $membreId) {
-                jsonResponse(array('message' => 'Accès interdit.'), 403);
+                jsonResponse(array('message' => 'Accès interdit : rôle non autorisé.', 'code' => 'forbidden_role'), 403);
             }
             if ($membreId <= 0) jsonResponse(array('message' => 'Membre introuvable dans le token.'), 401);
             if ($evenementId <= 0) jsonResponse(array('message' => 'Événement invalide.'), 400);
@@ -256,14 +289,14 @@ try {
         // PUT ?action=modifier&id=X — Modifier un avis
         case 'modifier':
             if ($method !== 'PUT') jsonResponse(array('error' => 'Méthode non autorisée'), 405);
-            $auth = requireAuth(['MEMBRE', 'ADMIN', 'ADMINISTRATIF']);
+            $auth = avisRequireMemberOrAdmin();
             $stmt = $db->prepare('SELECT membre_id FROM avis WHERE id = ?');
             $stmt->execute(array($id));
             $avis = $stmt->fetch();
             $stmt = null;
             if (!$avis) jsonResponse(array('message' => 'Avis introuvable'), 404);
             if (($auth['role'] ?? null) !== 'ADMIN' && ($auth['role'] ?? null) !== 'ADMINISTRATIF' && ((int)($auth['id'] ?? 0) !== (int)($avis['membre_id'] ?? 0))) {
-                jsonResponse(array('message' => 'Accès interdit.'), 403);
+                jsonResponse(array('message' => 'Accès interdit : rôle non autorisé.', 'code' => 'forbidden_role'), 403);
             }
             $contenu = sanitize($body['contenu'] ?? '');
             $noteProvided = array_key_exists('note', $body);
@@ -282,6 +315,33 @@ try {
             jsonResponse(hydrateAvis($stmt->fetch(), $db));
             break;
 
+        // GET ?action=published (default) — avis publiés pour un membre actif ou un admin
+        case 'published':
+            $auth = avisRequireMemberOrAdmin();
+            $isAdmin = avisIsAdmin($auth);
+            $mine = isset($_GET['mine']) && $_GET['mine'] === '1';
+            $membreId = null;
+            if ($mine && !$isAdmin) {
+                $membreId = (int)($auth['id'] ?? $auth['membreId'] ?? $auth['membre_id'] ?? $auth['sub'] ?? 0);
+                if ($membreId <= 0) {
+                    jsonResponse(array('message' => 'Membre introuvable dans le token.', 'code' => 'forbidden_role'), 403);
+                }
+            }
+            $where = "WHERE a.statut = 'PUBLISHED'";
+            $params = [];
+            if ($membreId !== null) {
+                $where .= ' AND a.membre_id = ?';
+                $params[] = $membreId;
+            }
+            $eventFilter = isset($_GET['event_id']) ? (int)$_GET['event_id'] : (isset($_GET['eventId']) ? (int)$_GET['eventId'] : 0);
+            if ($eventFilter > 0) {
+                $where .= ' AND ' . avisEventLinkColumn($db) . ' = ?';
+                $params[] = $eventFilter;
+            }
+            list($selectSql, $selectParams) = avisSelect($db, $where, $params);
+            jsonResponse(fetchAvisRows($db, $selectSql, $selectParams));
+            break;
+
         // GET ?action=all — Tous les avis (admin uniquement)
         case 'all':
             $auth = requireAuth(['ADMIN', 'ADMINISTRATIF']);
@@ -291,9 +351,9 @@ try {
 
         // GET ?action=by-membre&membreId=X — Avis d'un membre (publiés pour un membre, tous pour un admin)
         case 'by-membre':
-            $auth = requireAuth(['MEMBRE', 'ADMIN', 'ADMINISTRATIF']);
+            $auth = avisRequireMemberOrAdmin();
             if (($auth['role'] ?? null) !== 'ADMIN' && ($auth['role'] ?? null) !== 'ADMINISTRATIF' && ((int)($auth['id'] ?? 0) !== (int)$membreId)) {
-                jsonResponse(array('message' => 'Accès interdit.'), 403);
+                jsonResponse(array('message' => 'Accès interdit : rôle non autorisé.', 'code' => 'forbidden_role'), 403);
             }
             $isAdmin = in_array($auth['role'] ?? null, ['ADMIN', 'ADMINISTRATIF'], true);
             $where = 'WHERE a.membre_id = ?';
@@ -304,6 +364,9 @@ try {
 
         // GET ?action=by-evenement&evenementId=X — Avis publiés d'un événement
         case 'by-evenement':
+            if ($evenementId <= 0) {
+                jsonResponse(array('error' => 'missing_event_id', 'message' => 'Paramètre evenementId requis.', 'code' => 'missing_event_id'), 400);
+            }
             list($selectSql, $selectParams) = avisSelect($db, 'WHERE ' . avisEventLinkColumn($db) . ' = ? AND a.statut = \'PUBLISHED\'', array($evenementId));
             jsonResponse(fetchAvisRows($db, $selectSql, $selectParams));
             break;
@@ -329,14 +392,14 @@ try {
         // DELETE ?action=supprimer&id=X — Supprimer un avis
         case 'supprimer':
             if ($method !== 'DELETE') jsonResponse(array('error' => 'Méthode non autorisée'), 405);
-            $auth = requireAuth(['MEMBRE', 'ADMIN', 'ADMINISTRATIF']);
+            $auth = avisRequireMemberOrAdmin();
             $stmt = $db->prepare('SELECT membre_id FROM avis WHERE id = ?');
             $stmt->execute(array($id));
             $avis = $stmt->fetch();
             $stmt = null;
             if (!$avis) jsonResponse(array('message' => 'Avis introuvable'), 404);
             if (($auth['role'] ?? null) !== 'ADMIN' && ($auth['role'] ?? null) !== 'ADMINISTRATIF' && ((int)($auth['id'] ?? 0) !== (int)($avis['membre_id'] ?? 0))) {
-                jsonResponse(array('message' => 'Accès interdit.'), 403);
+                jsonResponse(array('message' => 'Accès interdit : rôle non autorisé.', 'code' => 'forbidden_role'), 403);
             }
             $stmt = $db->prepare('DELETE FROM avis WHERE id = ?');
             $stmt->execute(array($id));
@@ -353,7 +416,7 @@ try {
             break;
 
         default:
-            jsonResponse(array('message' => 'Action non reconnue.'), 400);
+            jsonResponse(array('error' => 'unknown_action', 'message' => 'Action non reconnue.', 'code' => 'unknown_action'), 400);
     }
 } catch (Throwable $e) {
     error_log('ATIA avis ' . $action . ': ' . $e->getMessage());
