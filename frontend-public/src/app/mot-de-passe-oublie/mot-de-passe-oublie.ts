@@ -5,11 +5,12 @@ import { CommonModule } from '@angular/common';
 import { MembreService } from '../services/membre-service';
 import { ToastService } from '../services/toast';
 import { ToastComponent } from '../toast/toast';
+import { Footer } from '../footer/footer';
 
 @Component({
   selector: 'app-mot-de-passe-oublie',
   standalone: true,
-  imports: [RouterLink, CommonModule, ReactiveFormsModule, ToastComponent],
+  imports: [RouterLink, CommonModule, ReactiveFormsModule, ToastComponent, Footer],
   templateUrl: './mot-de-passe-oublie.html',
   styleUrl: './mot-de-passe-oublie.css',
 })

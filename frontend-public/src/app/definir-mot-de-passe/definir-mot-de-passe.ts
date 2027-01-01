@@ -4,12 +4,13 @@ import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { MembreService } from '../services/membre-service';
 import { ToastService } from '../services/toast';
 import { ToastComponent } from '../toast/toast';
+import { Footer } from '../footer/footer';
 import { CommonModule } from '@angular/common';
 
 @Component({
   selector: 'app-definir-mot-de-passe',
   standalone: true,
-  imports: [RouterLink, CommonModule, ReactiveFormsModule, ToastComponent],
+  imports: [RouterLink, CommonModule, ReactiveFormsModule, ToastComponent, Footer],
   templateUrl: './definir-mot-de-passe.html',
   styleUrl: './definir-mot-de-passe.css',
 })

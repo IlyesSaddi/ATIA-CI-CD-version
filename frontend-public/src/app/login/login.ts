@@ -5,12 +5,13 @@ import { MembreService } from '../services/membre-service';
 import { ToastService } from '../services/toast';
 import { ToastComponent } from '../toast/toast';
 import { Membre } from '../model/membre.model';
+import { Footer } from '../footer/footer';
 import { CommonModule } from '@angular/common';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [RouterLink, CommonModule, ReactiveFormsModule, ToastComponent],
+  imports: [RouterLink, CommonModule, ReactiveFormsModule, ToastComponent, Footer],
   templateUrl: './login.html',
   styleUrl: './login.css',
 })

@@ -6,13 +6,14 @@ import { AvisService } from '../services/avis-service';
 import { Evenement } from '../model/evenement.model';
 import { Avis } from '../model/avis.model';
 import { Image } from '../model/image.model';
+import { Footer } from '../footer/footer';
 import { catchError } from 'rxjs/operators';
 import { of } from 'rxjs';
 
 @Component({
   selector: 'app-evenements-public',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, RouterModule, Footer],
   templateUrl: './evenements-public.html',
   styleUrl: './evenements-public.css',
 })
