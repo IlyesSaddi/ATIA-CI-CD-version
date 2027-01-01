@@ -33,3 +33,7 @@ api/auth-debug.php
 *.key
 *.p12
 *.pfx
+
+
+
+/config/db.php

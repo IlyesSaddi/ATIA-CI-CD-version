@@ -42,7 +42,7 @@ Cette action est irr\xE9versible.`)&&this.membreService.supprimerMembre(n.id).su
   if(window.__adminAvisIntegrated) return;
   window.__adminAvisIntegrated = true;
 
-  var API_BASE = (function(){ try { return new URL('../api/avis.php', document.baseURI || location.href).href; } catch(e) { return (typeof ge !== 'undefined' && ge.apiBaseUrl ? ge.apiBaseUrl : 'https://atia.org.tn/') + '/api/avis.php'; } })();
+  var API_BASE = (typeof ge !== 'undefined' && ge.apiBaseUrl ? ge.apiBaseUrl.replace(/\/+$/, '') + '/api/avis.php' : new URL('../api/avis.php', document.baseURI || location.href).href);
   var view = null;
   var viewActive = false;
   var modal = null;
@@ -53,10 +53,57 @@ Cette action est irr\xE9versible.`)&&this.membreService.supprimerMembre(n.id).su
     return /\/avis\/?$/.test(location.pathname);
   }
 
+  function eventId(avis){
+    var e = avis.evenement || {};
+    return String(e.id != null ? e.id : (avis.evenementId != null ? avis.evenementId : 'unknown'));
+  }
+
+  function eventTitle(avis){
+    var e = avis.evenement || {};
+    return e.titre || e.evenement_titre || ('Événement ' + eventId(avis));
+  }
+
+  function eventDate(avis){
+    var e = avis.evenement || {};
+    return e.date || e.date_evenement || e.evenement_date || '';
+  }
+
+  function formatDate(value){
+    if(!value) return '';
+    var d = new Date(value);
+    if(isNaN(d.getTime())) return String(value);
+    return d.toLocaleDateString('fr-TN');
+  }
+
   function starsHtml(note){
     var n = Math.max(0, Math.min(5, parseInt(note, 10) || 0));
     if(n <= 0) return '<span class="aav-stars aav-stars--none">Non noté</span>';
     return '<span class="aav-stars" aria-label="' + n + ' étoile sur 5">' + new Array(n + 1).join('★') + new Array(6 - n).join('☆') + '</span>';
+  }
+
+  function groupAvis(list){
+    var groups = new Map();
+    list.forEach(function(avis){
+      var id = eventId(avis);
+      if(!groups.has(id)) groups.set(id, { id: id, event: avis.evenement || {}, items: [] });
+      groups.get(id).items.push(avis);
+    });
+    var result = Array.from(groups.values());
+    result.sort(function(a, b){
+      var da = Date.parse(eventDate({ evenement: a.event }) || 0) || 0;
+      var db = Date.parse(eventDate({ evenement: b.event }) || 0) || 0;
+      if(db !== da) return db - da;
+      return b.items.length - a.items.length;
+    });
+    result.forEach(function(group){
+      group.items.sort(function(a, b){
+        return Date.parse(b.dateAvis || 0) - Date.parse(a.dateAvis || 0);
+      });
+      var sum = group.items.reduce(function(total, avis){ return total + (parseInt(avis.note, 10) || 0); }, 0);
+      group.average = group.items.length ? sum / group.items.length : 0;
+      group.count = group.items.length;
+    });
+    return result;
   }
 
   function ensureViewShell(){
@@ -69,7 +116,7 @@ Cette action est irr\xE9versible.`)&&this.membreService.supprimerMembre(n.id).su
     el.className = 'admin-avis-view';
     el.innerHTML =
       '<div class="aav-header">' +
-        '<div class="aav-header-text"><h1>Avis des membres</h1><p>Consultation, modification et suppression des avis soumis par les membres.</p></div>' +
+        '<div class="aav-header-text"><h1>Avis des membres</h1><p>Consultation, modification et suppression des avis soumis par les membres, regroupés par événement.</p></div>' +
         '<button type="button" class="aav-refresh" data-aav-refresh>Actualiser</button>' +
       '</div>' +
       '<div class="aav-status" data-aav-status>Chargement des avis...</div>' +
@@ -79,72 +126,157 @@ Cette action est irr\xE9versible.`)&&this.membreService.supprimerMembre(n.id).su
     return el;
   }
 
+  function renderCard(avis, event){
+    var m = avis.membre || {};
+    var card = document.createElement('article');
+    card.className = 'aav-card';
+
+    var top = document.createElement('div');
+    top.className = 'aav-card__top';
+
+    var left = document.createElement('div');
+    var name = document.createElement('div');
+    name.className = 'aav-card__member';
+    name.textContent = ((m.prenom || '') + ' ' + (m.nom || '')).trim() || ('Membre ' + (m.id || '?'));
+    if(m.email) {
+      var email = document.createElement('span');
+      email.className = 'aav-card__email';
+      email.textContent = m.email;
+      name.appendChild(document.createTextNode(' '));
+      name.appendChild(email);
+    }
+    left.appendChild(name);
+
+    var badge = document.createElement('div');
+    badge.className = 'aav-card__event';
+    badge.textContent = eventTitle({ evenement: event });
+    left.appendChild(badge);
+
+    top.appendChild(left);
+
+    var meta = document.createElement('div');
+    meta.className = 'aav-card__meta';
+    meta.innerHTML = starsHtml(avis.note);
+    var date = document.createElement('div');
+    date.className = 'aav-card__date';
+    date.textContent = avis.dateAvis ? formatDate(avis.dateAvis) : '';
+    meta.appendChild(date);
+    top.appendChild(meta);
+
+    card.appendChild(top);
+
+    var content = document.createElement('div');
+    content.className = 'aav-card__content';
+    content.textContent = avis.contenu || '';
+    card.appendChild(content);
+
+    var actions = document.createElement('div');
+    actions.className = 'aav-card__actions';
+    var edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'aav-btn';
+    edit.textContent = 'Modifier';
+    edit.addEventListener('click', function(){ openEditModal(avis); });
+    var del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'aav-btn aav-btn--danger';
+    del.textContent = 'Supprimer';
+    del.addEventListener('click', function(){ deleteAvis(avis.id); });
+    actions.appendChild(edit);
+    actions.appendChild(del);
+    card.appendChild(actions);
+
+    return card;
+  }
+
   function renderAvis(list){
     if(!view) return;
     var status = view.querySelector('[data-aav-status]');
     var listEl = view.querySelector('[data-aav-list]');
     status.style.display = 'none';
-    listEl.style.display = 'grid';
+    listEl.style.display = 'block';
     listEl.innerHTML = '';
+
     if(!list || !list.length){
       status.style.display = 'block';
       status.className = 'aav-status aav-empty';
       status.innerHTML = '<strong>Aucun avis</strong><span>Les avis soumis par les membres apparaîtront ici.</span>';
       return;
     }
-    list.forEach(function(avis){
-      var m = avis.membre || {};
-      var e = avis.evenement || {};
-      var card = document.createElement('article');
-      card.className = 'aav-card';
-      var top = document.createElement('div');
-      top.className = 'aav-card__top';
-      var left = document.createElement('div');
-      var name = document.createElement('div');
-      name.className = 'aav-card__member';
-      name.textContent = ((m.prenom || '') + ' ' + (m.nom || '')).trim() || ('Membre ' + (m.id || '?'));
-      if(m.email) {
-        var email = document.createElement('span');
-        email.className = 'aav-card__email';
-        email.textContent = m.email;
-        name.appendChild(document.createTextNode(' '));
-        name.appendChild(email);
-      }
-      left.appendChild(name);
-      var event = document.createElement('div');
-      event.className = 'aav-card__event';
-      event.textContent = e.titre || ('Événement ' + (e.id || '?'));
-      left.appendChild(event);
-      top.appendChild(left);
-      var meta = document.createElement('div');
-      meta.className = 'aav-card__meta';
-      meta.innerHTML = starsHtml(avis.note);
-      var date = document.createElement('div');
-      date.className = 'aav-card__date';
-      date.textContent = avis.dateAvis ? new Date(avis.dateAvis).toLocaleDateString('fr-TN') : '';
-      meta.appendChild(date);
-      top.appendChild(meta);
-      card.appendChild(top);
-      var content = document.createElement('div');
-      content.className = 'aav-card__content';
-      content.textContent = avis.contenu || '';
-      card.appendChild(content);
-      var actions = document.createElement('div');
-      actions.className = 'aav-card__actions';
-      var edit = document.createElement('button');
-      edit.type = 'button';
-      edit.className = 'aav-btn';
-      edit.textContent = 'Modifier';
-      edit.addEventListener('click', function(){ openEditModal(avis); });
-      var del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'aav-btn aav-btn--danger';
-      del.textContent = 'Supprimer';
-      del.addEventListener('click', function(){ deleteAvis(avis.id); });
-      actions.appendChild(edit);
-      actions.appendChild(del);
-      card.appendChild(actions);
-      listEl.appendChild(card);
+
+    var groups = groupAvis(list);
+    var total = list.length;
+    var sum = list.reduce(function(total, avis){ return total + (parseInt(avis.note, 10) || 0); }, 0);
+    var average = total ? sum / total : 0;
+
+    var summary = document.createElement('div');
+    summary.className = 'aav-summary';
+    summary.innerHTML =
+      '<div class="aav-summary__item">' +
+        '<span class="aav-summary__value">' + total + '</span>' +
+        '<span class="aav-summary__label">Avis reçus</span>' +
+      '</div>' +
+      '<div class="aav-summary__item">' +
+        '<span class="aav-summary__value">' + starsHtml(Math.round(average)) + '<small>' + average.toFixed(1) + '/5</small></span>' +
+        '<span class="aav-summary__label">Moyenne</span>' +
+      '</div>' +
+      '<div class="aav-summary__item">' +
+        '<span class="aav-summary__value">' + groups.length + '</span>' +
+        '<span class="aav-summary__label">Événements</span>' +
+      '</div>';
+    listEl.appendChild(summary);
+
+    groups.forEach(function(group, index){
+      var section = document.createElement('section');
+      section.className = 'aav-event';
+      section.setAttribute('data-av-event', group.id);
+
+      var bodyId = 'aav-event-body-' + index;
+      var header = document.createElement('button');
+      header.type = 'button';
+      header.className = 'aav-event__header';
+      header.setAttribute('aria-expanded', 'true');
+      header.setAttribute('aria-controls', bodyId);
+      header.innerHTML =
+        '<span class="aav-event__heading">' +
+          '<span class="aav-event__title"></span>' +
+          '<span class="aav-event__meta"></span>' +
+        '</span>' +
+        '<span class="aav-event__aside">' +
+          '<span class="aav-event__rating"></span>' +
+          '<span class="aav-event__count"></span>' +
+          '<i class="fas fa-chevron-down aav-event__chevron" aria-hidden="true"></i>' +
+        '</span>';
+
+      header.querySelector('.aav-event__title').textContent = eventTitle({ evenement: group.event });
+      var dateText = eventDate({ evenement: group.event });
+      header.querySelector('.aav-event__meta').textContent = dateText ? formatDate(dateText) : 'Date inconnue';
+
+      var rating = header.querySelector('.aav-event__rating');
+      rating.innerHTML = starsHtml(Math.round(group.average));
+      var avg = document.createElement('span');
+      avg.className = 'aav-event__avg';
+      avg.textContent = group.average.toFixed(1) + '/5';
+      rating.appendChild(avg);
+
+      var count = header.querySelector('.aav-event__count');
+      count.textContent = group.count + (group.count === 1 ? ' avis' : ' avis');
+
+      header.addEventListener('click', function(){
+        var expanded = header.getAttribute('aria-expanded') === 'true';
+        header.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+        var body = section.querySelector('.aav-event__body');
+        if(body) body.hidden = expanded;
+      });
+
+      var body = document.createElement('div');
+      body.className = 'aav-event__body';
+      body.id = bodyId;
+      group.items.forEach(function(avis){ body.appendChild(renderCard(avis, group.event)); });
+
+      section.appendChild(header);
+      section.appendChild(body);
+      listEl.appendChild(section);
     });
   }
 
@@ -284,6 +416,19 @@ Cette action est irr\xE9versible.`)&&this.membreService.supprimerMembre(n.id).su
     }
   }
 
+  function navigateAwayFromAvis(link){
+    if(link.getAttribute('data-admin-avis-nav') === 'true') return;
+    link.setAttribute('data-admin-avis-nav', 'true');
+    link.addEventListener('click', function(e){
+      if(e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if(isAvisRoute()){ e.preventDefault(); return; }
+      e.preventDefault();
+      var target = new URL('avis', document.baseURI || location.href).href;
+      history.pushState({}, '', target);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+  }
+
   function injectSidebarLink(){
     var nav = document.querySelector('.sidebar-nav');
     if(!nav) return;
@@ -295,6 +440,7 @@ Cette action est irr\xE9versible.`)&&this.membreService.supprimerMembre(n.id).su
     if(!source) return;
     var existing = nav.querySelector('a[data-admin-avis-link]');
     if(existing && existing.parentNode === nav && source.nextElementSibling === existing && existing.getAttribute('href') === 'avis'){
+      navigateAwayFromAvis(existing);
       if(isAvisRoute()){
         if(!existing.classList.contains('active')) existing.classList.add('active');
         if(existing.getAttribute('aria-current') !== 'page') existing.setAttribute('aria-current','page');
@@ -318,6 +464,7 @@ Cette action est irr\xE9versible.`)&&this.membreService.supprimerMembre(n.id).su
     if(icon) icon.setAttribute('class','fas fa-star');
     var label = clone.querySelector('span.nav-label');
     if(label) label.textContent = 'Avis';
+    navigateAwayFromAvis(clone);
     nav.insertBefore(clone, source.nextSibling);
   }
 

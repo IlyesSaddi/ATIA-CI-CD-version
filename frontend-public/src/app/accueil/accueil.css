@@ -1172,8 +1172,26 @@
 }
 .hero-carousel { position:relative; width:100%; height:480px; overflow:hidden; background:#eef2f7; }
 .carousel-track { display:flex; height:100%; transition:transform .5s ease; will-change:transform; }
-.carousel-slide { min-width:100%; position:relative; overflow:hidden; }
-.carousel-slide > img { width:100%; height:100%; object-fit:cover; object-position:center; display:block; }
+.carousel-slide { min-width:100%; position:relative; overflow:hidden; isolation:isolate; }
+.carousel-slide::before {
+  content:'';
+  position:absolute;
+  inset:0;
+  background-image:inherit;
+  background-size:cover;
+  background-position:center;
+  filter:blur(24px) saturate(1.1);
+  transform:scale(1.15);
+  z-index:-1;
+  pointer-events:none;
+}
+.carousel-slide > img {
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  object-position:center;
+  display:block;
+}
 
 /* Slide 1 — bannière institutionnelle ATIA (HTML, pas de photo de fond) */
 .hero-slide {

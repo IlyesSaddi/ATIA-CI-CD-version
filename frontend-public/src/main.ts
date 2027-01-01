@@ -15,7 +15,6 @@ function loadScript(src: string): Promise<void> {
 bootstrapApplication(App, appConfig)
   .then(async () => {
     await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
-    await loadScript('assets/avis-membre.js');
     await loadScript('assets/navbar-scroll.js');
   })
   .catch((err) => console.error(err));

@@ -1,6 +1,5 @@
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { RouterModule, ActivatedRoute, Router } from '@angular/router';
 import { MembreHeader } from '../membre-header/membre-header';
 import { MembreMenu } from '../membre-menu/membre-menu';
@@ -14,7 +13,7 @@ import { Image } from '../model/image.model';
 @Component({
   selector: 'app-evenements-details',
   standalone: true,
-  imports: [MembreHeader, MembreMenu, CommonModule, RouterModule, FormsModule],
+  imports: [MembreHeader, MembreMenu, CommonModule, RouterModule],
   templateUrl: './evenements-details.html',
   styleUrl: './evenements-details.css',
 })
@@ -23,9 +22,6 @@ export class EvenementsDetails implements OnInit {
   isPasse = false;
 
   avisList: Avis[] = [];
-  nouveauAvis = '';
-  envoiEnCours = false;
-  showMerciModal = false;
   membreId: number | null = null;
 
   get dejaAvis(): boolean {
@@ -72,35 +68,6 @@ export class EvenementsDetails implements OnInit {
     this.avisService.getAvisByEvenement(evenementId).subscribe({
       next: (list) => {
         this.avisList = list;
-        this.cd.detectChanges();
-      },
-    });
-  }
-
-  soumettreAvis(): void {
-    if (!this.nouveauAvis.trim() || !this.membreId || !this.evenement?.id) return;
-
-    this.envoiEnCours = true;
-    const evenementId = this.evenement.id!;
-
-    this.avisService.ajouterAvis(this.nouveauAvis.trim(), this.membreId, evenementId).subscribe({
-      next: () => {
-        this.nouveauAvis = '';
-        this.envoiEnCours = false;
-        this.showMerciModal = true;
-        this.chargerAvis(evenementId);
-        this.cd.detectChanges();
-      },
-      error: (err) => {
-        // 500 = avis sauvegardé mais sérialisation de la réponse échoue côté backend
-        if (err.status === 500 || err.status === 0) {
-          this.nouveauAvis = '';
-          this.envoiEnCours = false;
-          this.showMerciModal = true;
-          this.chargerAvis(evenementId);
-        } else {
-          this.envoiEnCours = false;
-        }
         this.cd.detectChanges();
       },
     });

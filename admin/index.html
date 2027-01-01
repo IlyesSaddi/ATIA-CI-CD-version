@@ -14,17 +14,34 @@
 
 <style>body{font-family:Inter,Segoe UI,Roboto,sans-serif!important}:root{--fa-family-brands:"Font Awesome 7 Brands";--fa-font-brands:normal 400 1em/1 var(--fa-family-brands)}:root{--fa-font-regular:normal 400 1em/1 var(--fa-family-classic)}:root{--fa-family-classic:"Font Awesome 7 Free";--fa-font-solid:normal 900 1em/1 var(--fa-family-classic);--fa-style-family-classic:var(--fa-family-classic)}</style><link rel="stylesheet" href="styles-MFSPWHFW.css" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="styles-MFSPWHFW.css"></noscript></head>
 <body>
-  <a href="avis.html" class="admin-avis-link">Avis</a>
-  <style>
-    .admin-avis-link {
-      position: fixed; top: 16px; right: 16px; z-index: 9999;
-      display: inline-block; padding: 10px 16px; border-radius: 8px;
-      background: #1a2e4a; color: #fff; text-decoration: none;
-      font-family: Inter, Segoe UI, Roboto, Arial, sans-serif;
-      font-size: 14px; box-shadow: 0 4px 12px rgba(0,0,0,.2);
-    }
-    .admin-avis-link:hover { background: #24406b; }
-  </style>
+  <script>
+    (function () {
+      var path = window.location.pathname.replace(/\/+$/, '') || '/admin';
+      if (path !== '/admin') return;
+
+      function decodeToken(token) {
+        if (!token) return null;
+        var parts = token.split('.');
+        if (parts.length !== 3) return null;
+        try {
+          var payload = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+          while (payload.length % 4) payload += '=';
+          var json = decodeURIComponent(escape(atob(payload)));
+          return JSON.parse(json);
+        } catch (e) {
+          return null;
+        }
+      }
+
+      var payload = decodeToken(localStorage.getItem('myToken'));
+      var validAdmin = payload &&
+        typeof payload.exp === 'number' &&
+        payload.exp * 1000 > Date.now() &&
+        (payload.role === 'ADMIN' || payload.role === 'ADMINISTRATIF');
+
+      window.location.replace(validAdmin ? '/admin/dashboard' : '/admin/login');
+    })();
+  </script>
   <app-root></app-root>
 <script src="notification-bridge.js"></script>
 <script src="auth-guard.js"></script>

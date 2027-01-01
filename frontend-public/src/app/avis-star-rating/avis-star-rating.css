@@ -1,0 +1,48 @@
+.stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #e2e8f0;
+  line-height: 0;
+}
+
+.star {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #cbd5e1;
+  cursor: pointer;
+  line-height: 0;
+  transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.star svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: currentColor;
+}
+
+.star:hover {
+  color: #f59e0b;
+  transform: translateY(-1px);
+}
+
+.star--active {
+  color: #f59e0b;
+}
+
+.stars--readonly .star {
+  cursor: default;
+}
+
+.stars--readonly .star:hover {
+  transform: none;
+}
+
+@media (max-width: 768px) {
+  .star svg {
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+}

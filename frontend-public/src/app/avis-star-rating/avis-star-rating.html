@@ -1,0 +1,24 @@
+<div class="stars" [class.stars--readonly]="readOnly" role="radiogroup" aria-label="Note sur 5 étoiles">
+  @for (star of stars; track star) {
+    @if (readOnly) {
+      <span class="star" [class.star--active]="star <= value" [attr.aria-label]="star + ' étoile sur 5'">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2.5 14.9 9l6.6.9-4.8 4.6 1.2 6.6L12 17.5 6.1 21.1l1.2-6.6L2.5 9.9 9.1 9z" />
+        </svg>
+      </span>
+    } @else {
+      <button
+        type="button"
+        class="star"
+        [class.star--active]="star <= value"
+        [attr.aria-label]="star + ' étoile sur 5'"
+        role="radio"
+        [attr.aria-checked]="value === star"
+        (click)="select(star)">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2.5 14.9 9l6.6.9-4.8 4.6 1.2 6.6L12 17.5 6.1 21.1l1.2-6.6L2.5 9.9 9.1 9z" />
+        </svg>
+      </button>
+    }
+  }
+</div>

@@ -1,0 +1,25 @@
+@if (visible) {
+  <div class="confirm-overlay" (click)="cancelled.emit()">
+    <div class="confirm-card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="confirm-icon" [class.confirm-icon--danger]="danger">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3 1.9 20h20.2L12 3Zm0 6.2 5.7 10H6.3L12 9.2Zm-1 2.6v4.2h2v-4.2h-2Zm0 5.4v1.8h2v-1.8h-2Z" />
+        </svg>
+      </div>
+      <h2 class="confirm-title">{{ title }}</h2>
+      <p class="confirm-message">{{ message }}</p>
+      <div class="confirm-actions">
+        <button type="button" class="confirm-btn confirm-btn--cancel" (click)="cancelled.emit()">
+          {{ cancelLabel }}
+        </button>
+        <button
+          type="button"
+          class="confirm-btn"
+          [class.confirm-btn--danger]="danger"
+          (click)="confirmed.emit()">
+          {{ confirmLabel }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

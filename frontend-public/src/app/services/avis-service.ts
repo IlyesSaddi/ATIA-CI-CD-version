@@ -21,10 +21,10 @@ export class AvisService {
     });
   }
 
-  ajouterAvis(contenu: string, membreId: number, evenementId: number): Observable<Avis> {
+  ajouterAvis(contenu: string, membreId: number, evenementId: number, note: number): Observable<Avis> {
     return this.http.post<Avis>(
       `${this.base}?action=ajouter`,
-      { contenu, membreId, evenementId },
+      { contenu, membreId, evenementId, note },
       { headers: this.getHeaders() }
     );
   }
@@ -33,13 +33,6 @@ export class AvisService {
     return this.http.put<Avis>(
       `${this.base}?action=modifier&id=${id}`,
       { contenu },
-      { headers: this.getHeaders() }
-    );
-  }
-
-  getAllAvis(): Observable<Avis[]> {
-    return this.http.get<Avis[]>(
-      `${this.base}?action=all`,
       { headers: this.getHeaders() }
     );
   }

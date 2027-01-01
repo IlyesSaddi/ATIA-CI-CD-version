@@ -127,25 +127,28 @@
             </div>
 
             @if (!dejaAvis) {
-              <div class="det-avis-form-card">
-                <textarea class="det-avis-textarea"
-                  placeholder="Partagez votre expérience sur cet événement..."
-                  rows="4"
-                  [(ngModel)]="nouveauAvis">
-                </textarea>
-                <div class="det-avis-form-footer">
-                  <button class="det-avis-btn"
-                    [disabled]="!nouveauAvis.trim() || envoiEnCours"
-                    (click)="soumettreAvis()">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15"
-                      viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                      stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <line x1="22" y1="2" x2="11" y2="13"/>
-                      <polygon points="22 2 15 22 11 13 2 9 22 2"/>
-                    </svg>
-                    {{ envoiEnCours ? 'Envoi...' : 'Publier mon avis' }}
-                  </button>
+              <div class="det-avis-cta">
+                <div class="det-avis-cta__text">
+                  <strong>Partagez votre expérience</strong>
+                  <p>Votre avis sera publié après validation.</p>
                 </div>
+                <a
+                  class="det-avis-cta__btn"
+                  routerLink="/mes-avis"
+                  [queryParams]="{ eventId: evenement.id }">
+                  Publier un avis
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 12h14M13 6l6 6-6 6" />
+                  </svg>
+                </a>
+              </div>
+            } @else {
+              <div class="det-avis-cta det-avis-cta--done">
+                <div class="det-avis-cta__text">
+                  <strong>Vous avez déjà laissé un avis</strong>
+                  <p>Retrouvez-le dans votre espace membre.</p>
+                </div>
+                <a class="det-avis-cta__btn" routerLink="/mes-avis">Voir mes avis</a>
               </div>
             }
 
@@ -183,33 +186,4 @@
   </div>
 </div>
 
-@if (showMerciModal) {
-  <div class="merci-overlay" (click)="showMerciModal = false">
-    <div class="merci-card" (click)="$event.stopPropagation()">
-      <div class="merci-sparkles">
-        <span class="merci-sparkle merci-sparkle--1">✦</span>
-        <span class="merci-sparkle merci-sparkle--2">✦</span>
-        <span class="merci-sparkle merci-sparkle--3">✦</span>
-        <span class="merci-sparkle merci-sparkle--4">✦</span>
-        <span class="merci-sparkle merci-sparkle--5">✦</span>
-        <span class="merci-sparkle merci-sparkle--6">✦</span>
-      </div>
-      <div class="merci-badge">
-        <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36"
-          viewBox="0 0 24 24" fill="none" stroke="#ffffff"
-          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="20 6 9 17 4 12"/>
-        </svg>
-      </div>
-      <h2 class="merci-title">Avis publié !</h2>
-      <p class="merci-sub">
-        Votre retour enrichit notre communauté.<br>
-        Chaque expérience partagée nous aide à bâtir<br>
-        de meilleurs événements pour tous.
-      </p>
-      <div class="merci-divider"></div>
-      <p class="merci-quote">" La communauté ATIA grandit grâce à vous. "</p>
-      <button class="merci-btn" (click)="showMerciModal = false">Continuer</button>
-    </div>
-  </div>
-}
+

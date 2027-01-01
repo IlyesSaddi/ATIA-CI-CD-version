@@ -63,7 +63,8 @@ function ensureAvisSchema(PDO $db): void {
                 contenu TEXT NOT NULL,
                 date_avis DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 membre_id INT NOT NULL,
-                note TINYINT UNSIGNED NOT NULL DEFAULT 0
+                note TINYINT UNSIGNED NOT NULL DEFAULT 0,
+                statut ENUM('PUBLISHED','HIDDEN') NOT NULL DEFAULT 'PUBLISHED'
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
         } else {
             $db->exec("CREATE TABLE IF NOT EXISTS avis (
@@ -72,7 +73,8 @@ function ensureAvisSchema(PDO $db): void {
                 date_avis DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 membre_id INT NOT NULL,
                 evenement_id INT NOT NULL,
-                note TINYINT UNSIGNED NOT NULL DEFAULT 0
+                note TINYINT UNSIGNED NOT NULL DEFAULT 0,
+                statut ENUM('PUBLISHED','HIDDEN') NOT NULL DEFAULT 'PUBLISHED'
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
         }
         $columns = avisColumns($db, 'avis');
@@ -91,6 +93,11 @@ function ensureAvisSchema(PDO $db): void {
 
     if (!in_array('evenement_id', $columns, true) && avisJunctionInfo($db) === null) {
         $db->exec("ALTER TABLE avis ADD COLUMN evenement_id INT NULL");
+    }
+
+    if (!in_array('statut', $columns, true)) {
+        $db->exec("ALTER TABLE avis ADD COLUMN statut ENUM('PUBLISHED','HIDDEN') NOT NULL DEFAULT 'PUBLISHED'");
+        $columns[] = 'statut';
     }
 }
 
@@ -150,6 +157,7 @@ function hydrateAvis($a, $db = null) {
         }
     }
     $a['commentaire'] = $a['contenu'] ?? '';
+    $a['statut'] = $a['statut'] ?? 'PUBLISHED';
     unset($a['nom'], $a['prenom'], $a['email'], $a['evenement_image_id']);
     return $a;
 }
@@ -163,6 +171,21 @@ function fetchAvisRows(PDO $db, string $sql, array $params = array()): array {
         error_log('ATIA avis GET: ' . $e->getMessage());
         return array();
     }
+}
+
+function updateAvisStatut(PDO $db, int $id, string $statut): ?array {
+    $stmt = $db->prepare('UPDATE avis SET statut = ? WHERE id = ?');
+    $stmt->execute(array($statut, $id));
+    if ($stmt->rowCount() === 0) {
+        $check = $db->prepare('SELECT id FROM avis WHERE id = ?');
+        $check->execute(array($id));
+        if (!$check->fetch()) return null;
+    }
+    list($selectSql, $selectParams) = avisSelect($db, 'WHERE a.id = ?', array($id));
+    $stmt = $db->prepare($selectSql);
+    $stmt->execute($selectParams);
+    $avis = $stmt->fetch();
+    return $avis ? hydrateAvis($avis, $db) : null;
 }
 
 $action = isset($_GET['action']) ? sanitize($_GET['action']) : '';
@@ -205,13 +228,13 @@ try {
             try {
                 $junction = avisUsesJunction($db);
                 if ($junction !== null) {
-                    $stmt = $db->prepare('INSERT INTO avis (contenu, date_avis, membre_id, note) VALUES (?, NOW(), ?, ?)');
+                    $stmt = $db->prepare('INSERT INTO avis (contenu, date_avis, membre_id, note, statut) VALUES (?, NOW(), ?, ?, \'PUBLISHED\')');
                     $stmt->execute(array($contenu, $membreId, $note));
                     $newId = (int)$db->lastInsertId();
                     $stmt = $db->prepare('INSERT INTO avis_evenements (' . $junction['avis_col'] . ', ' . $junction['event_col'] . ') VALUES (?, ?)');
                     $stmt->execute(array($newId, $evenementId));
                 } else {
-                    $stmt = $db->prepare('INSERT INTO avis (contenu, date_avis, membre_id, evenement_id, note) VALUES (?, NOW(), ?, ?, ?)');
+                    $stmt = $db->prepare('INSERT INTO avis (contenu, date_avis, membre_id, evenement_id, note, statut) VALUES (?, NOW(), ?, ?, ?, \'PUBLISHED\')');
                     $stmt->execute(array($contenu, $membreId, $evenementId, $note));
                     $newId = (int)$db->lastInsertId();
                 }
@@ -259,26 +282,48 @@ try {
             jsonResponse(hydrateAvis($stmt->fetch(), $db));
             break;
 
-        // GET ?action=all — Tous les avis
+        // GET ?action=all — Tous les avis (admin uniquement)
         case 'all':
+            $auth = requireAuth(['ADMIN', 'ADMINISTRATIF']);
             list($selectSql, $selectParams) = avisSelect($db);
             jsonResponse(fetchAvisRows($db, $selectSql, $selectParams));
             break;
 
-        // GET ?action=by-membre&membreId=X
+        // GET ?action=by-membre&membreId=X — Avis d'un membre (publiés pour un membre, tous pour un admin)
         case 'by-membre':
             $auth = requireAuth(['MEMBRE', 'ADMIN', 'ADMINISTRATIF']);
             if (($auth['role'] ?? null) !== 'ADMIN' && ($auth['role'] ?? null) !== 'ADMINISTRATIF' && ((int)($auth['id'] ?? 0) !== (int)$membreId)) {
                 jsonResponse(array('message' => 'Accès interdit.'), 403);
             }
-            list($selectSql, $selectParams) = avisSelect($db, 'WHERE a.membre_id = ?', array($membreId));
+            $isAdmin = in_array($auth['role'] ?? null, ['ADMIN', 'ADMINISTRATIF'], true);
+            $where = 'WHERE a.membre_id = ?';
+            if (!$isAdmin) $where .= " AND a.statut = 'PUBLISHED'";
+            list($selectSql, $selectParams) = avisSelect($db, $where, array($membreId));
             jsonResponse(fetchAvisRows($db, $selectSql, $selectParams));
             break;
 
-        // GET ?action=by-evenement&evenementId=X
+        // GET ?action=by-evenement&evenementId=X — Avis publiés d'un événement
         case 'by-evenement':
-            list($selectSql, $selectParams) = avisSelect($db, 'WHERE ' . avisEventLinkColumn($db) . ' = ?', array($evenementId));
+            list($selectSql, $selectParams) = avisSelect($db, 'WHERE ' . avisEventLinkColumn($db) . ' = ? AND a.statut = \'PUBLISHED\'', array($evenementId));
             jsonResponse(fetchAvisRows($db, $selectSql, $selectParams));
+            break;
+
+        // PUT ?action=masquer&id=X — Masquer un avis (admin)
+        case 'masquer':
+            if ($method !== 'PUT') jsonResponse(array('error' => 'Méthode non autorisée'), 405);
+            $auth = requireAuth(['ADMIN', 'ADMINISTRATIF']);
+            $updated = updateAvisStatut($db, $id, 'HIDDEN');
+            if ($updated === null) jsonResponse(array('message' => 'Avis introuvable'), 404);
+            jsonResponse($updated);
+            break;
+
+        // PUT ?action=publier&id=X — Réafficher un avis masqué (admin)
+        case 'publier':
+            if ($method !== 'PUT') jsonResponse(array('error' => 'Méthode non autorisée'), 405);
+            $auth = requireAuth(['ADMIN', 'ADMINISTRATIF']);
+            $updated = updateAvisStatut($db, $id, 'PUBLISHED');
+            if ($updated === null) jsonResponse(array('message' => 'Avis introuvable'), 404);
+            jsonResponse($updated);
             break;
 
         // DELETE ?action=supprimer&id=X — Supprimer un avis
@@ -299,10 +344,10 @@ try {
             jsonResponse(array('message' => 'Avis supprimé'));
             break;
 
-        // GET ?action=top — Top avis positifs (par longueur de contenu comme proxy de qualité)
+        // GET ?action=top — Top avis publiés (par longueur de contenu comme proxy de qualité)
         case 'top':
             list($selectSql, $selectParams) = avisSelect($db);
-            $stmt = $db->prepare($selectSql . ' ORDER BY LENGTH(a.contenu) DESC LIMIT 5');
+            $stmt = $db->prepare($selectSql . " WHERE a.statut = 'PUBLISHED' ORDER BY LENGTH(a.contenu) DESC LIMIT 5");
             $stmt->execute($selectParams);
             jsonResponse(array_map(function($row) use ($db) { return hydrateAvis($row, $db); }, $stmt->fetchAll()));
             break;

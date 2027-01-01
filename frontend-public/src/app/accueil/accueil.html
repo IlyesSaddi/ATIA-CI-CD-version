@@ -5,7 +5,9 @@
 
   <section class="hero-carousel" *ngIf="slides.length" (mouseenter)="pauseAutoplay()" (mouseleave)="resumeAutoplay()" (touchstart)="onTouchStart($event)" (touchend)="onTouchEnd($event)">
     <div class="carousel-track" [style.transform]="'translateX(-' + currentSlide*100 + '%)'">
-      <div class="carousel-slide" *ngFor="let slide of slides; let i = index">
+      <div class="carousel-slide"
+        *ngFor="let slide of slides; let i = index"
+        [style.backgroundImage]="i === 0 ? null : 'url(' + (slide.imageUrl || slide.image_url || slide.imagePath) + ')'">
         <ng-container *ngIf="i === 0; else slideImage">
           <div class="hero-slide slide-atia hero-slider">
             <div class="hero-slide-inner">
