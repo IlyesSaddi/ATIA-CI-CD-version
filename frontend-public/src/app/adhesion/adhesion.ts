@@ -7,7 +7,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { switchMap, catchError } from 'rxjs/operators';
 import { of, forkJoin, EMPTY } from 'rxjs';
 import { Router, RouterLink } from '@angular/router';
-import { Footer } from '../footer/footer';
 
 
 interface FormData {
@@ -34,7 +33,7 @@ interface IAResponse {
 @Component({
   selector: 'app-adhesion',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, Footer],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './adhesion.html',
   styleUrls: ['./adhesion.css'],
 })

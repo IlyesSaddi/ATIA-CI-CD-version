@@ -9,11 +9,13 @@
         *ngFor="let slide of slides; let i = index"
         [style.backgroundImage]="i === 0 ? null : 'url(' + (slide.imageUrl || slide.image_url || slide.imagePath) + ')'">
         <ng-container *ngIf="i === 0; else slideImage">
-          <div class="hero-slide slide-atia hero-slider">
+          <div class="hero-slide slide-atia hero-slider" [class.is-active]="i === currentSlide">
             <div class="hero-slide-inner">
               <img class="hero-slide-logo" src="assets/images/Logo-ATIA-since2005.png" alt="ATIA — depuis 2005" />
-              <h1 class="hero-slide-title">Association Tunisienne pour l'Intelligence Artificielle</h1>
-              <p class="hero-slide-subtitle">Fédérer chercheurs, industriels et décideurs pour accompagner la Tunisie dans l'ère de l'IA responsable et inclusive.</p>
+              <div class="hero-text">
+                <h1 class="hero-slide-title">Association Tunisienne pour l'Intelligence Artificielle</h1>
+                <p class="hero-slide-subtitle">Fédérer chercheurs, industriels et décideurs pour accompagner la Tunisie dans l'ère de l'IA responsable et inclusive.</p>
+              </div>
               <div class="hero-slide-actions">
                 <a routerLink="/demande-adhesion" class="btn btn-primary">Rejoindre l'ATIA →</a>
                 <a routerLink="/" fragment="a-propos" class="btn btn-secondary">En savoir plus</a>
